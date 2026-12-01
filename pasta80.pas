@@ -7,7 +7,7 @@ program Pasta;
 {$mode delphi}
 
 uses
-  {$ifdef darwin} BaseUnix, {$endif} SysUtils, Keyboard, Dos, Math, Process;
+  {$ifdef darwin} BaseUnix, {$endif} SysUtils, Classes, Keyboard, Dos, Math, Process;
 
 const
   Version = '1.00';
@@ -716,7 +716,7 @@ type
   (**
    * The three platforms we currently support.
    *)
-  TBinaryType = (btCPM, btZX, btZX128, btZXN, btAgon);
+  TBinaryType = (btCPM, btZX, btZX128, btZXN, btAgon, btG850);
 
   (**
    * The possible output formats.
@@ -766,11 +766,11 @@ var
 
 var
   HomeDir, SjAsmCmd, NanoCmd, CodeCmd, TnylpoCmd, FuseCmd: String;
-  MonkeyCmd, CSpectCmd, ImagePath, FabAgonDir: String;
+  MonkeyCmd, CSpectCmd, ImagePath, FabAgonDir, G800Cmd: String;
   AltEditor: Boolean;
 
 var
-  SrcFile, AsmFile, BinFile: String;
+  SrcFile, AsmFile, BinFile, HexFile: String;
 
 (**
  * Tries to setup the compiler's home directory and the paths to various tools,
@@ -790,6 +790,7 @@ begin
   CodeCmd   := 'code';
   TnylpoCmd := 'tnylpo';
   FuseCmd   := {$ifdef darwin} 'Fuse.app' {$else} 'fuse' {$endif};
+  G800Cmd   := 'g800';
   MonkeyCmd := 'hdfmonkey';
   CSpectCmd := {$ifndef windows} 'CSpect.exe' {$else} 'CSpect' {$endif};
   ImagePath := 'tbblue.img';
@@ -825,6 +826,8 @@ begin
             TnylpoCmd := Value
           else if Key = 'fuse' then
             FuseCmd := Value
+          else if Key = 'g800' then
+            G800Cmd := Value
           else if Key = 'hdfmonkey' then
             MonkeyCmd := Value
           else if Key = 'cspect' then
@@ -927,6 +930,8 @@ begin
   Writeln('Tnylpo   : ', S);
   WriteCheck(CheckPath(FuseCmd, S));
   Writeln('Fuse     : ', S);
+  WriteCheck(CheckPath(G800Cmd, S));
+  Writeln('G800     : ', S);
   WriteCheck(CheckPath(CSpectCmd, S));
   Writeln('CSpect   : ', S);
   WriteCheck(CheckPath(FabAgonDir + '/fab-agon-emulator', S));
@@ -3190,6 +3195,12 @@ begin
                 EmitI('device NOSLOT64K');
               end;
 
+    btG850:   begin
+                SetDefine('CPU_Z80', True);
+                SetDefine('SYS_G850', True);
+                EmitI('device NOSLOT64K');
+              end;
+
     btZX:    begin
                 SetDefine('CPU_Z80', True);
                 SetDefine('SYS_ZX', True);
@@ -3350,7 +3361,7 @@ begin
     EmitI('db ' + IntToStr(CurrentOverlay));
   end;
 
-  if Binary = btCPM then
+  if Binary in [btCPM, btG850] then
     EmitI('savebin "' + BinFile + '",$0100,TEXT_END-$0100')
   else if Binary = btAgon then
   begin
@@ -8082,6 +8093,7 @@ begin
   case Binary of
     btAgon:   SupportsOverlays := Format = tfBinary;
     btCPM,
+    btG850,
     btZX:     SupportsOverlays := False;
     btZX128,
     btZXN:    SupportsOverlays := True;
@@ -8450,6 +8462,8 @@ begin
 
   if Binary = btCPM then
     OpenInput(HomeDir + '/rtl/cpm.pas')
+  else if Binary = btG850 then
+    OpenInput(HomeDir + '/rtl/g850.pas')
   else if Binary = btZX then
     OpenInput(HomeDir + '/rtl/zx.pas')
   else if Binary = btZX128 then
@@ -8560,6 +8574,7 @@ begin
   NextLabel := 0;
 
   BinFile := '';
+  HexFile := '';
   AsmFile := '';
   ExitTarget := '';
 end;
@@ -8573,6 +8588,67 @@ function Build: Integer;
 var
   StartTime: Int64;
   Duration: Real;
+
+  procedure BinToHexFile(const BinName, HexName: string; BaseAddr: Word);
+  var
+    Bin: TFileStream;
+    Hex: TFileStream;
+    Buf: array [0..15] of Byte;
+    Addr: Word;
+    ReadBytes: Integer;
+
+    procedure WriteHexRecord(const S: TStream; Addr: Word; RecType: Byte;
+      const Data: array of Byte; DataLen: Integer);
+    var
+      i: Integer;
+      sum: Integer;
+      line: string;
+
+      function ByteToHex(b: Byte): string;
+      const
+        HexChars: PChar = '0123456789ABCDEF';
+      begin
+        Result := HexChars[(b shr 4) and $0F] + HexChars[b and $0F];
+      end;
+
+    begin
+      line := ':' + ByteToHex(DataLen);
+      line := line + ByteToHex(Addr shr 8) + ByteToHex(Addr and $FF);
+      line := line + ByteToHex(RecType);
+      sum := DataLen + (Addr shr 8) + (Addr and $FF) + RecType;
+      for i := 0 to DataLen - 1 do
+      begin
+        line := line + ByteToHex(Data[i]);
+        Inc(sum, Data[i]);
+      end;
+      sum := ((not sum) + 1) and $FF;
+      line := line + ByteToHex(sum) + #13#10;
+      S.WriteBuffer(PChar(line)^, Length(line));
+    end;
+
+  begin
+    Bin := TFileStream.Create(BinName, fmOpenRead or fmShareDenyWrite);
+    try
+      Hex := TFileStream.Create(HexName, fmCreate);
+      try
+        Addr := BaseAddr;
+        while True do
+        begin
+          ReadBytes := Bin.Read(Buf[0], SizeOf(Buf));
+          if ReadBytes <= 0 then
+            Break;
+          WriteHexRecord(Hex, Addr, $00, Buf, ReadBytes);
+          Inc(Addr, ReadBytes);
+        end;
+        WriteHexRecord(Hex, $0000, $01, [], 0);
+      finally
+        Hex.Free;
+      end;
+    finally
+      Bin.Free;
+    end;
+  end;
+
 begin
   StartTime := GetMSCount;
 
@@ -8596,7 +8672,10 @@ begin
   else if Format = tfSnapshot then
     BinFile := ChangeExt(SrcFile, '.sna');
 
-  if Binary = btCPM then
+  if Binary = btG850 then
+    HexFile := ChangeExt(SrcFile, '.hex');
+
+  if Binary in [btCPM, btG850] then
     AddrOrigin := $0100
   else if Binary = btAgon then
     AddrOrigin := $0000
@@ -8607,6 +8686,8 @@ begin
 
   if Binary = btCPM then
     AddrLimit := $f000
+  else if Binary = btG850 then
+    AddrLimit := $7000
   else if (Binary = btAgon) and (Format = tfMOSlet) then
     AddrLimit := $8000
   else
@@ -8651,6 +8732,16 @@ begin
     if DosExitCode <> 0 then
       Error('Assembly failed (see output for details).');
 
+    if (Binary = btG850) and (DosError = 0) and (DosExitCode = 0) then
+    begin
+      WriteLn;
+      WriteLn('Converting...');
+      WriteLn('  ', PosixToNative(FRelative(BinFile)),
+              ' -> ', PosixToNative(FRelative(HexFile)));
+      WriteLn;
+      BinToHexFile(BinFile, HexFile, AddrOrigin);
+    end;
+
     Duration := (GetMSCount - StartTime) / 1000.0;
 
     WriteLn;
@@ -8684,7 +8775,7 @@ const
   (**
    * Printable names of supported platforms. Must be aligned with TBinaryType.
    *)
-  BinaryStr: array[TBinaryType] of String = ('CP/M', 'ZX 48K', 'ZX 128K', 'ZX Next', 'Agon');
+  BinaryStr: array[TBinaryType] of String = ('CP/M', 'ZX 48K', 'ZX 128K', 'ZX Next', 'Agon', 'G850');
 
   (**
    * Printable names of supported formats. Must be aligned with TTargetFormat.
@@ -8747,7 +8838,8 @@ function SupportsFormat(Binary: TBinaryType; Format: TTargetFormat): Boolean;
 begin
   case Binary of
     btAgon:   SupportsFormat := Format in [tfBinary, tfMosLet];
-    btCPM:    SupportsFormat := Format = tfBinary;
+    btCPM,
+    btG850:   SupportsFormat := Format = tfBinary;
     btZX,
     btZX128:  SupportsFormat := Format in [tfBinary, tfPlus3Dos, tfTape, tfSnapshot];
     btZXN:    SupportsFormat := Format in [tfBinary, tfPlus3Dos, tfTape, tfRunDir];
@@ -8881,6 +8973,12 @@ begin
       if AltEditor then Write(#27'[0m');
 
       if (Log <> '') and not KeepInt then DeleteFile(S);
+    end
+    else if Binary = btG850 then
+    begin
+      if AltEditor then Write(#27'[40m');
+      Execute(G800Cmd, '-machine=g850 ''' + HexFile + ''' 100');
+      if AltEditor then Write(#27'[0m');
     end
     else if Binary = btAgon then
     begin
@@ -9277,8 +9375,8 @@ const
   (**
    * The output format to use for each target platform.
    *)
-  FormatUsed: array[btCPM .. btAgon] of TTargetFormat = (
-    tfBinary, tfTape, tfTape, tfTape, tfBinary
+  FormatUsed: array[btCPM .. btG850] of TTargetFormat = (
+    tfBinary, tfTape, tfTape, tfTape, tfBinary, tfBinary
   );
 
   (**
@@ -9291,15 +9389,15 @@ const
   (**
    * The loader to use for the errors.pas test suite per platform.
    *)
-  LoaderUsed: array[btCPM .. btAgon] of String = (
-    '', '', 'errors128.bas', 'errorsnext.bas', 'agonerrs.txt'
+  LoaderUsed: array[btCPM .. btG850] of String = (
+    '', '', 'errors128.bas', 'errorsnext.bas', 'agonerrs.txt', ''
   );
 
   (**
    * The total number of expected tests per platform. Adjust for new tests.
    *)
-  TotalTests: array[btCPM .. btAgon] of Integer = (
-    1937, 0, 1744, 1938, 1944
+  TotalTests: array[btCPM .. btG850] of Integer = (
+    1937, 0, 1744, 1938, 1944, 0
   );
 
   (**
@@ -9365,6 +9463,7 @@ var
     Reset(T);
 
     B := False;
+    E := '@';
 
     while not Eof(T) do
     begin
@@ -9524,6 +9623,7 @@ begin
     WriteLn('  --[zx]128      sets target to ZX Spectrum 128K');
     WriteLn('  --[zx]next     sets target to ZX Spectrum Next');
     WriteLn('  --agon         sets target to Agon Light/Console8');
+    WriteLn('  --g850         sets target to PC-G850');
     WriteLn;
     WriteLn('  --bin          generates raw binary file (default)');
     WriteLn('  --3dos         generates binary with +3DOS header');
@@ -9568,6 +9668,8 @@ begin
       Binary := btZXN
     else if SrcFile = '--agon' then
       Binary := btAgon
+    else if SrcFile = '--g850' then
+      Binary := btG850
     else if SrcFile = '--bin' then
       Format := tfBinary
     else if (SrcFile = '--mos') or (SrcFile = '--moslet') then
