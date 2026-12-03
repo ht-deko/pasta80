@@ -6,8 +6,15 @@ program Pasta;
 
 {$mode delphi}
 
+{.$define UseMicro}
+{$ifndef UseMicro}
+  {$define UseNano}
+{$endif}
+
 uses
-  {$ifdef darwin} BaseUnix, {$endif} SysUtils, Classes, Keyboard, Dos, Math, Process;
+  {$ifdef darwin} BaseUnix, {$endif} 
+  {$ifdef windows} Windows, {$endif} 
+   SysUtils, Classes, Keyboard, Dos, Math, Process;
 
 const
   Version = '1.00';
@@ -766,7 +773,7 @@ var
 
 var
   HomeDir, SjAsmCmd, NanoCmd, CodeCmd, TnylpoCmd, FuseCmd: String;
-  MonkeyCmd, CSpectCmd, ImagePath, FabAgonDir, G800Cmd: String;
+  MonkeyCmd, CSpectCmd, ImagePath, FabAgonDir, MicroCmd, G800Cmd: String;
   AltEditor: Boolean;
 
 var
@@ -787,6 +794,7 @@ begin
 
   SjAsmCmd  := 'sjasmplus';
   NanoCmd   := 'nano';
+  MicroCmd  := 'micro';
   CodeCmd   := 'code';
   TnylpoCmd := 'tnylpo';
   FuseCmd   := {$ifdef darwin} 'Fuse.app' {$else} 'fuse' {$endif};
@@ -820,6 +828,8 @@ begin
             SjAsmCmd := Value
           else if Key = 'editor' then
             NanoCmd := Value
+          else if Key = 'micro' then
+            MicroCmd := Value
           else if Key = 'vscode' then
             CodeCmd := Value
           else if Key = 'tnylpo' then
@@ -923,7 +933,11 @@ begin
   if AltEditor then
     WriteCheck(CheckPath(CodeCmd, S))
   else
+  {$ifdef UseMicro}
+    WriteCheck(CheckPath(MicroCmd, S));
+  {$else}
     WriteCheck(CheckPath(NanoCmd, S));
+  {$endif}
   Writeln('Editor   : ', S);
   WriteLn;
   WriteCheck(CheckPath(TnylpoCmd, S));
@@ -8887,7 +8901,11 @@ begin
     if AltEditor then
       Execute(CodeCmd, '-g ''' + ErrorFile + ':' + IntToStr(ErrorLine) + ':' + IntToStr(ErrorColumn) + '''')
     else
+    {$ifdef UseMicro}
+      Execute(MicroCmd, '+' + IntToStr(ErrorLine) + ':' + IntToStr(ErrorColumn) + ' ' + ErrorFile)
+    {$else}
       Execute(NanoCmd, '--minibar -Aicl --rcfile ''' + HomeDir + '/misc/pascal.nanorc'' +' + IntToStr(ErrorLine) + ',' + IntToStr(ErrorColumn) + ' ''' + ErrorFile + '''')
+    {$endif}
   end
   else
   begin
@@ -8903,7 +8921,11 @@ begin
     if AltEditor then
       Execute(CodeCmd, '''' + S + '''')
     else
+    {$ifdef UseMicro}
+      Execute(MicroCmd, S);
+    {$else}
       Execute(NanoCmd, '--minibar -Aicl --rcfile ''' + HomeDir + '/misc/pascal.nanorc'' ''' + S + '''');
+    {$endif}
   end;
 end;
 
