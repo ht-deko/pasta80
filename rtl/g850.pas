@@ -9,14 +9,14 @@ const
   ScreenWidth  = 24;
   ScreenHeight = 6;
   LineBreak    = #13#10;
-  
+
 type
-  TKeyArray= array[0..9] of Byte;  
-  
+  TKeyArray = array[0..9] of Byte;
+
 (* --------------------------------------------------------------------- *)
 (* --- Internal functions ---------------------------------------------- *)
 (* --------------------------------------------------------------------- *)
-  
+
 function _puts(var s: string): Byte; register; inline
 (
                      (* HL := @s   *)
@@ -31,12 +31,11 @@ function _puts(var s: string): Byte; register; inline
 procedure _writepixels(var buf: Byte); register; inline
 (
                      (* HL := @buf *)
-  $06 / $08 /        (* LD B,1     *)
+  $06 / $08 /        (* LD B,8     *)
   $16 / $00 /        (* LD D,0     *)
   $1E / $00 /        (* LD E,0     *)
   $CD / $D0 / $BF    (* CALL BFD0h *)
 );
-
 
 procedure _readpixels(var buf: Byte); register; inline
 (
@@ -48,7 +47,6 @@ procedure _readpixels(var buf: Byte); register; inline
 );
 
 procedure _beep(level, length: Integer); register; external '__beep';
-
 
 (* --------------------------------------------------------------------- *)
 (* --- IOCS functions -------------------------------------------------- *)
@@ -81,14 +79,14 @@ function PutChars(x, y: Byte; c: Char; n: Byte): Byte; register; inline
   $39 /              (* ADD  HL,SP       *)
   $5E /              (* LD   E,(HL)      *)
   $41 /              (* LD   B,C (C = n) *)
-  $CD / $EE / $BF /  (* CALL BFEEh       *)  
+  $CD / $EE / $BF /  (* CALL BFEEh       *)
   $69                (* LD   L,C         *)
 );
 
-{ Print a string to the LCD }  
+{ Print a string to the LCD }
 function PutString(x, y: Byte; s: string): Byte;
 var
-  p: array [0..8] of Byte absolute _puts;
+  p: array[0..8] of Byte absolute _puts;
 begin
   p[2] := Length(s);
   p[4] := y;
@@ -96,15 +94,15 @@ begin
   PutString := _puts(s);
 end;
 
-{ Print graphics to LCD }  
+{ Print graphics to LCD }
 procedure WritePixels(x, y: Byte; var buf: byte; l: byte);
 var
-  p: array [0..8] of Byte absolute _writepixels;
+  p: array[0..8] of Byte absolute _writepixels;
 begin
   p[1] := l;
   p[3] := y;
   p[5] := x;
-  _writepixels(buf);    
+  _writepixels(buf);
 end;
 
 { Scroll Up }
@@ -135,7 +133,7 @@ function GetChar: Byte; register; inline
 { Read pixel data from LCD }
 procedure ReadPixels(x, y: Byte; var buf: Byte; l: Byte);
 var
-  p: array [0..8] of Byte absolute _readpixels;
+  p: array[0..8] of Byte absolute _readpixels;
 begin
   p[1] := l;
   p[3] := y;
@@ -149,24 +147,23 @@ procedure PowerOff; register; inline
   $CD / $2D / $BD    (* CALL BD2Dh *)
 );
 
-
 (* --------------------------------------------------------------------- *)
 (* --- Screen and keyboard standard functions -------------------------- *)
 (* --------------------------------------------------------------------- *)
 
 (**
- * Moves the the cursor (aka printing position) to a given location. 
+ * Moves the cursor (aka printing position) to a given location.
  *)
 procedure GotoXY(X, Y: byte); register; external 'g850_gotoxy';
 
 (**
- * Clears the screen. 
+ * Clears the screen.
  *)
 procedure ClrScr;
 begin
   PutChars(0, 0, ' ', ScreenWidth * ScreenHeight);
   GotoXY(0, 0);
-end;  
+end;
 
 (**
  * This byte function returns the X-coordinate of the current cursor position.
@@ -187,10 +184,9 @@ function KeyPressed: Boolean; register; external 'g850_keypressed';
 (**
  * Reads a key press and returns the corresponding ASCII character.
  *)
-function ReadKey: Char;register; external 'g850_readkey';
+function ReadKey: Char; register; external 'g850_readkey';
 
-function ReadKey2: Char;register; external 'g850_readkey2';
-
+function ReadKey2: Char; register; external 'g850_readkey2';
 
 (* --------------------------------------------------------------------- *)
 (* --- Miscellaneous functions ----------------------------------------- *)
@@ -201,13 +197,13 @@ procedure Beep(level, length, count: Integer);
 var
   i, l: Integer;
 begin
-  for i:=1 to count do
+  for i := 1 to count do
   begin
     _beep(level, length);
     if i < count then
-      for l:=1 to 1400 do
+      for l := 1 to 1400 do
         ;
-  end;  
+  end;
 end;
 
 { Delay }

@@ -15,17 +15,17 @@ type
 // =====================================================================
 //
 // <!> IMPORTANT <!>
-// All graphics functions (Plot, Draw, Box, PutSprite, etc.) operate 
+// All graphics functions (Plot, Draw, Box, PutSprite, etc.) operate
 // strictly on the off-screen buffer (VRAM).
 // Call RepaintLCD() at the end of your main loop to flip the screen.
 //
 // =====================================================================
- 
+
 procedure Box(X1, Y1, X2, Y2: Byte; Color: TColor); register; external 'g850_box';
 procedure Circle(X, Y, Radius: Byte; Color: TColor); register; external 'g850_circle';
 procedure Draw(X1, Y1, X2, Y2: Byte; Color: TColor); register; external 'g850_draw';
 procedure FillBox(X1, Y1, X2, Y2: Byte; Color: TColor); register; external 'g850_fillbox';
-procedure FillPattern(X1, Y1 ,X2, Y2: Byte; Color: TColor); register; external 'g850_fillpattern';
+procedure FillPattern(X1, Y1, X2, Y2: Byte; Color: TColor); register; external 'g850_fillpattern';
 procedure FillScreen(Color: TColor); register; external 'g850_fillscreen';
 procedure FillShape(X, Y: Byte; FillColor: TColor); register; external 'g850_fillshape';
 function GetBGAddr: Integer; register; external 'g850_get_bg_addr';
@@ -54,10 +54,10 @@ procedure UpdateLCD(X1, Y1, X2, Y2: Byte); register; external 'g850_updatelcd';
 
 function GetBGAddrXY(x, y: byte): Integer;
 begin
-  GetBGAddrXY := GetBGAddr + y * ScreenWidthPixels + x;
+  GetBGAddrXY := GetBGAddr + (y shr 3) * ScreenWidthPixels + x;
 end;
 
 function GetVramAddrXY(x, y: byte): Integer;
 begin
-  GetVramAddrXY := GetVramAddr + y * ScreenWidthPixels + x;
+  GetVramAddrXY := GetVramAddr + (y shr 3) * ScreenWidthPixels + x;
 end;

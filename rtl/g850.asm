@@ -9,16 +9,17 @@
 ;
 ; Startup
 ;
-__init:         
+__init:
                 xor  a
                 ld   (__cur_x),a
                 ld   (__cur_y),a
-                call    main
+                call main
+
 ;
 ; Shutdown
 ;
-__done:         
-                rst     0
+__done:
+                rst  0
 
 ;
 ; New line
@@ -30,12 +31,12 @@ __newline:
                 inc  (hl)
                 ld   a,(hl)
                 cp   6
-                jr   c,__nl_done
+                ret  c
                 call __scroll_up
                 ld   a,5
                 ld   (__cur_y),a
-__nl_done:
                 ret
+
 ;
 ; Print character to screen
 ;
@@ -46,107 +47,96 @@ __putc:
                 ld   hl,__cur_x
                 ld   e,(hl)
                 call 0be62h
+                pop  ix
                 ld   hl,__cur_x
                 inc  (hl)
                 ld   a,(hl)
                 cp   24
-                jr   c,__putc_done
-                xor  a
-                ld   (__cur_x),a
-                ld   hl,__cur_y
-                inc  (hl)
-                ld   a,(hl)
-                cp   6
-                jr   c,__putc_done
-                call __scroll_up
-                ld   a,5
-                ld   (__cur_y),a                
-__putc_done:
-                pop ix
-                ret    
+                ret  c
+                jr   __newline
+
 ;
 ; Print string to screen
 ;
 __puts:
-                ld      b,(hl)
-                inc     b
-                jr      __putschk
-__putsloop:     
-                ld      a,(hl)
-                push    hl
-                push    bc
-                call    __putc
-                pop     bc
-                pop     hl
-__putschk:      
-                inc     hl
-                djnz    __putsloop
+                ld   b,(hl)
+                inc  b
+                jr   __putschk
+__putsloop:
+                ld   a,(hl)
+                push hl
+                push bc
+                call __putc
+                pop  bc
+                pop  hl
+__putschk:
+                inc  hl
+                djnz __putsloop
                 ret
-                
+
 ;
 ; Get Line
 ;
 __getline:
-                ld      hl,__linebuf
-                ld      (__lineptr),hl
-                xor     a
-                ld      (__linelen),a
+                ld   hl,__linebuf
+                ld   (__lineptr),hl
+                xor  a
+                ld   (__linelen),a
 __readline1:
-                call    __checkbreak
-                call    0be53h
-                or      a               
-                jr      z, __readline1
-                call    0bcfdh
-                call    0be56h
-                cp      ' '
-                jr      c, __readline2
-                ld      hl,(__lineptr)
-                ld      (hl),a
-                inc     hl
-                ld      (__lineptr),hl
-                ld      hl,__linelen
-                inc     (hl)
-                call    __putc
-                jp      __readline1
+                call __checkbreak
+                call 0be53h
+                or   a
+                jr   z,__readline1
+                call 0bcfdh
+                call 0be56h
+                cp   ' '
+                jr   c,__readline2
+                ld   hl,(__lineptr)
+                ld   (hl),a
+                inc  hl
+                ld   (__lineptr),hl
+                ld   hl,__linelen
+                inc  (hl)
+                call __putc
+                jr   __readline1
 __readline2:
-                cp      8
-                jr      nz,__readline3
-                ld      hl,__linelen
-                ld      a,(hl)
-                or      a
-                jr      z,__readline1
-                dec     (hl)
-                ld      hl,(__lineptr)
-                dec     hl
-                ld      (__lineptr),hl
-                ld      hl,__cur_x
-                ld      a,(hl)
-                or      a
-                jr      z,__readline1
-                dec     (hl)
-                ld      a,' '
-                call    __putc
-                ld      hl,__cur_x
-                dec     (hl)
-                jp      __readline1             
+                cp   8
+                jr   nz,__readline3
+                ld   hl,__linelen
+                ld   a,(hl)
+                or   a
+                jr   z,__readline1
+                dec  (hl)
+                ld   hl,(__lineptr)
+                dec  hl
+                ld   (__lineptr),hl
+                ld   hl,__cur_x
+                ld   a,(hl)
+                or   a
+                jr   z,__readline1
+                dec  (hl)
+                ld   a,' '
+                call __putc
+                ld   hl,__cur_x
+                dec  (hl)
+                jr   __readline1
 __readline3:
-                cp      13
-                jr      nz,__readline1
-                ld      hl,(__lineptr)
-                ld      (hl),0
-                ld      hl,__linebuf
-                ld      (__lineptr),hl
-                call    __newline
-                ret
-                
-;       
+                cp   13
+                jr   nz,__readline1
+                ld   hl,(__lineptr)
+                ld   (hl),0
+                ld   hl,__linebuf
+                ld   (__lineptr),hl
+                jp   __newline
+
+;
 ; Check Break
 ;
 __checkbreak:
-                in      a,(1Fh)
-                bit     7,a
-                ret     z
-                jp      __done
+                in   a,(1Fh)
+                bit  7,a
+                ret  z
+                jp   __done
 
 ; -------------------------------------------------------------------------
 ; --- Routines that implement a Pascal procedure or function --------------
@@ -156,30 +146,26 @@ __checkbreak:
 ; Scroll Up
 ;
 __scroll_up:
-                call 0bfebh
-                ret
-                
+                jp   0bfebh
+
 ;
 ; Show Register
 ;
 __regout:
-                call 0bd03h
-                ret
+                jp   0bd03h
 
 ;
 ; Input to Register A
 ;
 __reginp_a:
-                call 0bd09h
-                ret
+                jp   0bd09h
 
 ;
 ; Input to Register HL
 ;
 __reginp_hl:
-                call 0bd0fh
-                ret
-                
+                jp   0bd0fh
+
 ;
 ; Beep
 ;
@@ -198,32 +184,24 @@ __beep:
                 rr   l
                 srl  h
                 rr   l
+                ld   a,7
+__bdiv_loop:
                 srl  b
                 rr   c
-                srl  b
-                rr   c
-                srl  b
-                rr   c
-                srl  b
-                rr   c
-                srl  b
-                rr   c
-                srl  b
-                rr   c
-                srl  b
-                rr   c
+                dec  a
+                jr   nz,__bdiv_loop
                 or   a
                 sbc  hl,bc
                 ld   (__bhalf),hl
                 ld   de,(__blen)
                 ld   a,d
                 or   e
-                jr   z,__bexit    
+                ret  z
 __bloop:
                 ld   a,0c0h
                 out  (18h),a
                 call __bwait_half
-                ld   a,00h
+                xor  a
                 out  (18h),a
                 call __bwait_half
                 dec  de
@@ -232,12 +210,12 @@ __bloop:
                 jr   nz,__bloop
                 ret
 __bwait_half:
-                ld hl,(__bhalf)
+                ld   hl,(__bhalf)
 __bwait_l:
-                dec hl
-                ld a,h
-                or l
-                jr nz,__bwait_l
+                dec  hl
+                ld   a,h
+                or   l
+                jr   nz,__bwait_l
                 ret
 __bmul8:
                 ld   b,l
@@ -245,12 +223,6 @@ __bmul8:
 __bmul8_l:
                 add  hl,de
                 djnz __bmul8_l
-                ret
-__bhalf:  
-                dw 0
-__blen:   
-                dw 0
-__bexit:    
                 ret
 
 g850_gotoxy:
@@ -264,128 +236,112 @@ g850_wherex:
                 ld   a,(__cur_x)
                 ld   l,a
                 ret
-        
+
 g850_wherey:
                 ld   a,(__cur_y)
                 ld   l,a
                 ret
 
 g850_readkey:
-__rk_loop:
-                call    __checkbreak
-                call    0be53h
-                or      a               
-                jr      z, __rk_loop
-                call    0bcfdh
-                call    0be56h
-                ld      l, a
+                call __checkbreak
+                call 0be53h
+                or   a
+                jr   z,g850_readkey
+                call 0bcfdh
+                call 0be56h
+                ld   l,a
                 ret
 
 g850_readkey2:
-__rk_loop2:
-                call    __checkbreak
-                call    0be53h
-                or      a               
-                jr      z, __rk_loop2
-                call    0bcc4h
-                ld      l, a
-                ret     
-                
+                call __checkbreak
+                call 0be53h
+                or   a
+                jr   z,g850_readkey2
+                call 0bcc4h
+                ld   l,a
+                ret
+
 __internal_key_scan:
-                ld      hl, __KeyBuffer
-                ld      d, 01h
-                ld      b, 8
-
-__scan11:
-                ld      a, d
-                out     (11h), a
-
-                ld      c, 20h
-__wait11:
-                dec     c
-                jr      nz, __wait11
-                in      a, (10h)
-                ld      (hl), a
-                inc     hl
-                sla     d
-                djnz    __scan11
-                xor     a
-                out     (11h), a
-                ld      d, 01h
-                ld      b, 2
-__scan12:
-                ld      a, d
-                out     (12h), a
-                ld      c, 20h
-__wait12:
-                dec     c
-                jr      nz, __wait12
-                in      a, (10h)
-                ld      (hl), a
-                inc     hl
-                sla     d
-                djnz    __scan12
-                xor     a
-                out     (12h), a
+                ld   hl,__KeyBuffer
+                ld   c,11h
+                ld   b,8
+                call __scan_port
+                ld   c,12h
+                ld   b,2
+__scan_port:
+                ld   d,01h
+__scan_loop:
+                out  (c),d
+                ld   e,20h
+__scan_wait:
+                dec  e
+                jr   nz,__scan_wait
+                in   a,(10h)
+                ld   (hl),a
+                inc  hl
+                sla  d
+                djnz __scan_loop
+                xor  a
+                out  (c),a
                 ret
 
 g850_scankeyboard:
-                push    hl
-                call    __internal_key_scan
-                pop     de
-                ld      hl, __KeyBuffer
-                ld      bc, 10
+                push hl
+                call __internal_key_scan
+                pop  de
+                ld   hl,__KeyBuffer
+                ld   bc,10
                 ldir
                 ret
-		
+
 g850_keypressed:
-                call    __internal_key_scan
-                ld      hl, __KeyBuffer
-                ld      b, 10
-                ld      a, 0
+                call __internal_key_scan
+                ld   hl,__KeyBuffer
+                ld   b,10
+                xor  a
 __check_loop:
-                or      (hl)
-                inc     hl
-                djnz    __check_loop
-                ld      l, 0
-                jr      z, __ret
-                ld      l, 1
-__ret:
+                or   (hl)
+                inc  hl
+                djnz __check_loop
+                ld   l,0
+                ret  z
+                inc  l
                 ret
-                
+
 g850_init_joystick:
-                ld      a, 01h
-                out     (60h), a
-                ld      a, 0FFh
-                out     (61h), a
+                ld   a,01h
+                out  (60h),a
+                ld   a,0FFh
+                out  (61h),a
                 ret
-    
+
 g850_read_joystick:
-                in      a, (62h)
-                ld      l, a
-                ret    
-		
-g850_delay:     
-                ld a, h
-                or l
-                ret z
+                in   a,(62h)
+                ld   l,a
+                ret
+
+g850_delay:
+                ld   a,h
+                or   l
+                ret  z
 __delay_outer:
-                ld bc, 307
+                ld   bc,307
 __delay_inner:
-                dec bc
-                ld a, b
-                or c
-                jr nz, __delay_inner
-                dec hl
-                ld a, h
-                or l
-                jr nz, __delay_outer
-                ret			         
+                dec  bc
+                ld   a,b
+                or   c
+                jr   nz,__delay_inner
+                dec  hl
+                ld   a,h
+                or   l
+                jr   nz,__delay_outer
+                ret
 
 ; =====================================================================
 ; Local Scratchpad
 ; =====================================================================
 __cur_x:        .db 0
 __cur_y:        .db 0
+__bhalf:        .dw 0
+__blen:         .dw 0
 __KeyBuffer:    .ds 10
-
