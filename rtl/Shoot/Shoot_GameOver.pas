@@ -14,6 +14,7 @@ begin
     Delay(100);
     ScanKeyboard(Keys);
   until ((Keys[2] and $04) <> 0) or (Cnt = 0);
+
   GameOver := (Cnt = 0);
   if Cnt = 0 then
   begin

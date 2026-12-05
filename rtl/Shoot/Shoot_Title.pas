@@ -4,9 +4,9 @@ begin
   RepaintLCD;
   GotoXY(2, 1);
   Writeln('SHOOTING DEMO G850');
-  GotoXY(1, 3);
-  Writeln('[SPC]SHOT  [X]POW');
-  GotoXY(3, 5);
+  GotoXY(3, 3);
+  Writeln('[SPC]SHOT [X]POW');
+  GotoXY(4, 4);
   Write('PRESS SHOT KEY');
   repeat
     ScanKeyboard(Keys);

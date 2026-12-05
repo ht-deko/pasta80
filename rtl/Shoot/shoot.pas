@@ -259,11 +259,11 @@ var
 begin
   FillBox(99, 0, 143, 47, clWhite);
   Draw(98, 0, 98, 47, clBlack);
-  DrawMiniNum(109, 2, Score, 6);
-  for i := 0 to 2 do
-    if i < Lives then
-      FillBox(101 + i * 7, 11, 105 + i * 7, 14, clBlack);
-  DrawMiniNum(133, 10, Stage, 2);
+
+  DrawMiniNum(100,  4, HiScore, 8);
+  DrawMiniNum(112, 12, Score  , 8);
+
+
   for i := 1 to 5 do
   begin
     idx := 0;
@@ -272,10 +272,18 @@ begin
     if PowerGauge = i then 
       Inc(idx, 1);
     SetPatternAddr(Addr(ptnGauge[idx]));
-    PutSprite(100 + (i - 1) * 9, 19, False);
+    PutSprite(100 + (i - 1) * 9, 24, False);
   end;
-  DrawGaugeLabel(108, 27, PowerGauge);
-  DrawMiniNum(109, 39, HiScore, 6);
+  
+  DrawMiniGlyph(104, 32, $1F, $11, $11);
+  DrawGaugeLabel(108, 32, PowerGauge);
+  DrawMiniGlyph(136, 32, $11, $11, $1F);
+  
+  for i := 0 to 2 do
+    if i < Lives then
+      FillBox(101 + i * 7, 41, 105 + i * 7, 45, clBlack);
+  DrawMiniNum(133, 41, Stage, 2);
+
   UpdateLCD(98, 0, 143, 47);
   HUDDirty := False;
 end;
