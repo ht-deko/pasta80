@@ -132,7 +132,7 @@ var
       OptionCount := 0;
       SpeedLevel := 1;
       WeaponType := WT_NORMAL;
-      PowerGauge := 0;
+      PowerGauge := Ord(PowerGauge > 0);
       HUDDirty := True;
       if BossMode <> BM_NONE then
       begin
@@ -442,9 +442,22 @@ begin
             end;
             if (BossTimer mod (34 - (Stage and 3) * 4)) = 0 then
             begin
-              FireBullet(BossX + 4, BossY + 7, -384, -140);
-              FireBullet(BossX + 4, BossY + 7, -420,    0);
-              FireBullet(BossX + 4, BossY + 7, -384,  140);
+{
+              if OptionCount = 2 then
+              begin
+                if Positions[0].y > BossY + 10 then
+                  dy := 160
+                else if Positions[0].y + 6 < BossY + 4 then
+                  dy := -160
+                else
+                  dy := 0;
+              end
+              else
+                dy := 0;
+}
+              FireBullet(BossX + 4, BossY + 7, -384, - 140);
+              FireBullet(BossX + 4, BossY + 7, -420, 0    );
+              FireBullet(BossX + 4, BossY + 7, -384, + 140);
             end;
           end;
         BM_EXPLODE:
