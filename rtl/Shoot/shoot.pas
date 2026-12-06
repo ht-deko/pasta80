@@ -5,7 +5,6 @@ program Shoot;
 {$i shoot_graph.pas}
 
 type
-
   TBullet = record
     x, y: Byte;
     dx, dy: Byte;
@@ -35,7 +34,7 @@ type
   end;
  
 const
-{ ボス状態 }
+  { ボス状態 }
   BM_NONE    = 0;
   BM_APPEAR  = 1;
   BM_BATTLE  = 2;
