@@ -1,5 +1,6 @@
 procedure Title;
 begin
+  { Title }
   FillScreen(clWhite);
   RepaintLCD;
   GotoXY(2, 1);

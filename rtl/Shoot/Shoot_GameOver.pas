@@ -2,6 +2,7 @@ function GameOver: Boolean;
 var
   Cnt: Integer;
 begin
+  { Continue }
   FillScreen(clWhite);
   RepaintLCD;
   GotoXY(4, 1);
@@ -15,6 +16,7 @@ begin
     ScanKeyboard(Keys);
   until ((Keys[2] and $04) <> 0) or (Cnt = 0);
 
+  { Game Over }
   GameOver := (Cnt = 0);
   if Cnt = 0 then
   begin

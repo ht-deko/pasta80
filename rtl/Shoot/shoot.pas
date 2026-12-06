@@ -5,13 +5,15 @@ program Shoot;
 {$i shoot_graph.pas}
 
 type
-  TPosition = record
-    x, y: Byte;
-  end;
-
   TBullet = record
     x, y: Byte;
     dx, dy: Byte;
+  end;
+
+  TEBullet = record
+    Active: Boolean;
+    x, y: Integer;
+    vx, vy: Integer;
   end;
 
   TEnemy = record
@@ -22,14 +24,12 @@ type
     Phase: Byte;
   end;
 
-  TEBullet = record
-    Active: Boolean;
-    x, y: Integer;
-    vx, vy: Integer;
-  end;
-
   TExplosion = record
     Timer: Byte;
+    x, y: Byte;
+  end;
+
+  TPosition = record
     x, y: Byte;
   end;
 
@@ -40,19 +40,34 @@ const
   MAX_EBULLETS = 8;
   MAX_EXPS = 4;
 
+  { 自機 }
   ptnPlayer: array [Boolean] of TPattern = 
   (
     ($10, $74, $38, $38, $30, $30, $10, $10), 
     ($00, $64, $38, $38, $30, $30, $10, $10)
   );
 
+  { オプション }
   ptnOption: array [Boolean] of TPattern = 
   (
     ($00, $00, $18, $3C, $3C, $3C, $18, $00), 
     ($00, $00, $00, $18, $18, $18, $00, $00)
   );
 
-  ptnEnemy: array [0 .. 4, 0 .. 2] of TPattern = 
+  { シールド }
+  ptnShield: TPattern  = ($44, $28, $54, $00, $00, $00, $00, $00);
+
+  { 通常弾 }
+  ptnBullet: TPattern  = ($01, $01, $00, $00, $00, $00, $00, $00);
+
+  { DOUBLE 弾 }
+  ptnDouble: TPattern  = ($02, $01, $00, $00, $00, $00, $00, $00);
+  
+  { カプセル }
+  ptnCapsule: TPattern = ($99, $7E, $42, $5A, $5A, $42, $7E, $99);
+  
+  { 敵 }
+  ptnEnemy: array [0..4, 0..2] of TPattern = 
   (
     { 0: 編隊 }
     (
@@ -77,6 +92,11 @@ const
       ($18, $18, $7E, $FB, $D9, $9B, $C7, $FF), 
       ($18, $18, $7E, $DB, $DB, $DB, $C3, $FF), 
       ($18, $18, $7E, $DF, $9B, $D9, $E3, $FF)  
+{    
+      ($18, $99, $FF, $FB, $D9, $9B, $C7, $7E), 
+      ($18, $99, $FF, $DB, $DB, $DB, $C3, $7E), 
+      ($18, $99, $FF, $DF, $9B, $D9, $E3, $7E)  
+}
     ),
     { 4: 歩行 }
     (
@@ -86,8 +106,8 @@ const
     )
   );
 
-  { ボス 24x16 }
-  ptnBoss: array [0 .. 5] of TPattern = 
+  { ボス (24x16) }
+  ptnBoss: array [0..5] of TPattern = 
   (
     ($20, $60, $D0, $50, $C8, $48, $C4, $4E), { [0] 左上 }
     ($AE, $D1, $69, $AB, $AB, $69, $C9, $A9), { [1] 中上 }
@@ -97,26 +117,27 @@ const
     ($A5, $55, $AA, $91, $6D, $14, $36, $25)  { [5] 右下 }
   );
 
-  ptnCapsule: TPattern = ($99, $7E, $42, $5A, $5A, $42, $7E, $99);
-  ptnShield: TPattern  = ($44, $28, $54, $00, $00, $00, $00, $00);
-  ptnBullet: TPattern  = ($01, $01, $00, $00, $00, $00, $00, $00);
-  ptnDouble: TPattern  = ($02, $01, $00, $00, $00, $00, $00, $00);
+  { 敵弾 }
   ptnEBullet: TPattern = ($03, $03, $00, $00, $00, $00, $00, $00);
-  ptnExp: array [0 .. 1] of TPattern = 
+  
+  { 爆発 } 
+  ptnExp: array [0..1] of TPattern = 
   (
     ($00, $24, $18, $5A, $5A, $18, $24, $00), 
     ($81, $42, $24, $18, $18, $24, $42, $81)
   );
 
-  MiniDigits: array [0 .. 9, 0 .. 2] of Byte = 
+  { 数字フォント }
+  MiniDigits: array [0..9, 0..2] of Byte = 
   (
     ($1F, $11, $1F), ($00, $1F, $00), ($1D, $15, $17), ($15, $15, $1F), 
     ($07, $04, $1F), ($17, $15, $1D), ($1F, $15, $1D), ($01, $01, $1F), 
     ($1F, $15, $1F), ($17, $15, $1F)
   );
 
+  { 文字フォント }
   { 0:'-' 1:'A' 2:'B' 3:'D' 4:'E' 5:'H' 6:'I' 7:'L' 8:'N' 9:'O' 10:'P' 11:'R' 12:'S' 13:'T' 14:'U' }
-  MiniChars: array [0 .. 14, 0 .. 2] of Byte = 
+  MiniChars: array [0..14, 0..2] of Byte = 
   (
     ($04, $04, $04), {  0: - }
     ($1E, $05, $1E), {  1: A }
@@ -135,7 +156,7 @@ const
     ($0F, $10, $0F)  { 14: U }
   );
 
-  { HUD パワーゲージ状態 }
+  { パワーアップゲージ状態 }
   ptnGauge: array[0..3] of TPattern =
   (
     ($11, $11, $11, $11, $11, $11, $11, $11), { 0: 選択可能・非選択 }
@@ -144,8 +165,8 @@ const
     ($1F, $11, $11, $11, $11, $11, $11, $1F)  { 3: 選択不可・選択中 }
   );
   
-  { 15 = 空白(描画なし) }
-  GaugeLabels: array [0 .. 5, 0 .. 6] of Byte = 
+  { ゲージラベル: 15 = 空白(描画なし) }
+  GaugeLabels: array [0..5, 0..6] of Byte = 
   (
     ( 0,  0,  0,  0,  0,  0,  0), { 0: ------- }
     (12, 10,  4,  4,  3, 14, 10), { 1: SPEEDUP }
@@ -156,20 +177,18 @@ const
   );
 
 var
-  Bullets: array [0 .. 2, 0 .. 1] of TBullet;
-  Hist: array [0 .. 31] of TPosition;
-  Last: TPosition;
-  Positions: array [0 .. 2] of TPosition;
-  Enemies: array [0 .. 7] of TEnemy;
-  EBullets: array [0 .. 7] of TEBullet;
-  Exps: array [0 .. 3] of TExplosion;
-  Stars: array [0 .. 7] of TPosition;
+  Bullets: array [0..2, 0..1] of TBullet;
+  CapActive, HUDDirty: Boolean;
+  CapPos, Last: TPosition;
+  EBullets: array [0..7] of TEBullet;
+  Enemies: array [0..7] of TEnemy;
+  Exps: array [0..3] of TExplosion;
+  Hist: array [0..31] of TPosition;
   Keys: TKeyArray;
+  Lives, OptionCount, PowerGauge, ShieldHP, SpeedLevel, Stage, WeaponType: Byte;  
+  Positions: array [0..2] of TPosition;
   Score, HiScore: Integer;
-  Stage, Lives, PowerGauge, OptionCount, SpeedLevel, WeaponType, ShieldHP: Byte;
-  CapActive: Boolean;
-  CapPos: TPosition;
-  HUDDirty: Boolean;
+  Stars: array [0..7] of TPosition;
 
 procedure DrawMiniGlyph(x, y, c0, c1, c2: Byte);
 var
@@ -260,11 +279,8 @@ var
 begin
   FillBox(99, 0, 143, 47, clWhite);
   Draw(98, 0, 98, 47, clBlack);
-
   DrawMiniNum(100,  4, HiScore, 8);
   DrawMiniNum(112, 12, Score  , 8);
-
-
   for i := 1 to 5 do
   begin
     idx := 0;
@@ -275,16 +291,13 @@ begin
     SetPatternAddr(Addr(ptnGauge[idx]));
     PutSprite(100 + (i - 1) * 9, 24, False);
   end;
-  
   DrawMiniGlyph(104, 32, $1F, $11, $11);
   DrawGaugeLabel(108, 32, PowerGauge);
   DrawMiniGlyph(136, 32, $11, $11, $1F);
-  
   for i := 0 to 2 do
     if i < Lives then
       FillBox(101 + i * 7, 41, 105 + i * 7, 45, clBlack);
   DrawMiniNum(133, 41, Stage, 2);
-
   UpdateLCD(98, 0, 143, 47);
   HUDDirty := False;
 end;

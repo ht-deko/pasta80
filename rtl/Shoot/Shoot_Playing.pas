@@ -146,16 +146,16 @@ var
   end;
 
 begin
-  Score := 0;
-  Lives := 2;
-  PowerGauge := 0;
+  BossMode    := 0;
+  Lives       := 2;
   OptionCount := 0;
-  SpeedLevel := 1;
-  WeaponType := 0;
-  ShieldHP := 0;
-  WaveCount := 0;
-  SpawnTimer := 30;
-  BossMode := 0;
+  PowerGauge  := 0;
+  Score       := 0;
+  ShieldHP    := 0;
+  SpawnTimer  := 30;
+  SpeedLevel  := 1;
+  WaveCount   := 0;
+  WeaponType  := 0;
   for i := 0 to 7 do
   begin
     Stars[i].x := (i * 13) mod PLAY_W;
@@ -174,6 +174,7 @@ begin
     Inc(Freq);
     if InvulnTimer > 0 then
       Dec(InvulnTimer);
+      
     { ゲーム領域クリア & 星スクロール }
     FillBox(0, 0, PLAY_W, 47, clWhite);
     for i := 0 to 7 do
@@ -217,23 +218,23 @@ begin
     PrevPowKey := PowKeyPressed;
 
     { 自機移動 }
-    MoveDown := ((Keys[3] and $40) <> 0) or ((JoyState and $04) <> 0);
-    MoveUp := ((Keys[3] and $80) <> 0) or ((JoyState and $02) <> 0);
+    MoveDown  := ((Keys[3] and $40) <> 0) or ((JoyState and $04) <> 0);
+    MoveUp    := ((Keys[3] and $80) <> 0) or ((JoyState and $02) <> 0);
     MoveRight := ((Keys[4] and $02) <> 0) or ((JoyState and $10) <> 0);
-    MoveLeft := ((Keys[4] and $01) <> 0) or ((JoyState and $08) <> 0);
+    MoveLeft  := ((Keys[4] and $01) <> 0) or ((JoyState and $08) <> 0);
 
     IsDiagMove := (MoveUp or MoveDown) and (MoveLeft or MoveRight);
     if not(IsDiagMove and ((Freq and 3) = 0)) then
     begin
       for Step := 1 to SpeedLevel do
       begin
-        if MoveDown and (Positions[0].y < 40) then
+        if MoveDown  and (Positions[0].y < 40) then
           Inc(Positions[0].y);
-        if MoveUp and (Positions[0].y > 0) then
+        if MoveUp    and (Positions[0].y > 0) then
           Dec(Positions[0].y);
         if MoveRight and (Positions[0].x < PLAY_W - 10) then
           Inc(Positions[0].x);
-        if MoveLeft and (Positions[0].x > 0) then
+        if MoveLeft  and (Positions[0].x > 0) then
           Dec(Positions[0].x);
       end;
     end;
@@ -293,7 +294,7 @@ begin
         case WaveCount and 3 of
           0:
             begin
-              SpawnEnemy(0, 6);
+              SpawnEnemy(0,  6);
               SpawnEnemy(0, 22);
               SpawnEnemy(0, 36);
               SpawnTimer := 36;
@@ -407,7 +408,7 @@ begin
               (Enemies[i].Phase shr 2) mod 3]));
           PutSprite(Enemies[i].x, Enemies[i].y, False);
           if (Abs(Integer(Enemies[i].x) - Positions[0].x) < 6) and
-            (Abs(Integer(Enemies[i].y) - Positions[0].y) < 6) then
+             (Abs(Integer(Enemies[i].y) - Positions[0].y) < 6) then
           begin
             Enemies[i].Active := False;
             HitPlayer;
@@ -447,15 +448,14 @@ begin
             if (BossTimer mod (34 - (Stage and 3) * 4)) = 0 then
             begin
               FireBullet(BossX + 4, BossY + 7, -384, -140);
-              FireBullet(BossX + 4, BossY + 7, -420, 0);
-              FireBullet(BossX + 4, BossY + 7, -384, 140);
+              FireBullet(BossX + 4, BossY + 7, -420,    0);
+              FireBullet(BossX + 4, BossY + 7, -384,  140);
             end;
           end;
         3:
           begin
             if (BossTimer and 3) = 0 then
-              SpawnExplosion(BossX + (BossTimer and 15),
-                BossY + ((BossTimer shr 1) and 7));
+              SpawnExplosion(BossX + (BossTimer and 15), BossY + ((BossTimer shr 1) and 7));
             if BossTimer >= 36 then
             begin
               BossMode := 0;
@@ -479,7 +479,7 @@ begin
         end;
 
         if (Positions[0].x + 7 >= BossX) and (Positions[0].x <= BossX + 23) and
-          (Positions[0].y + 6 >= BossY) and (Positions[0].y <= BossY + 15) then
+           (Positions[0].y + 6 >= BossY) and (Positions[0].y <= BossY + 15) then
           HitPlayer;
       end;
     end;
@@ -501,17 +501,16 @@ begin
           end
           else
             Bullets[i, bIdx].x := Bullets[i, bIdx].x + 4;
-
           if Bullets[i, bIdx].x > PLAY_W - bWidth then
             Bullets[i, bIdx].x := INACTIVE
           else
           begin
             for j := 0 to MAX_ENEMIES - 1 do
               if Enemies[j].Active then
-                if (Bullets[i, bIdx].x + bWidth >= Enemies[j].x) and
-                  (Bullets[i, bIdx].x <= Enemies[j].x + 7) and
-                  (Bullets[i, bIdx].y >= Enemies[j].y) and
-                  (Bullets[i, bIdx].y <= Enemies[j].y + 7) then
+                if (Bullets[i, bIdx].x + bWidth >= Enemies[j].x    ) and
+                   (Bullets[i, bIdx].x          <= Enemies[j].x + 7) and
+                   (Bullets[i, bIdx].y          >= Enemies[j].y    ) and
+                   (Bullets[i, bIdx].y          <= Enemies[j].y + 7) then
                 begin
                   Bullets[i, bIdx].x := INACTIVE;
                   if Enemies[j].etype <> 2 then
@@ -519,10 +518,10 @@ begin
                   Break;
                 end;
             if (Bullets[i, bIdx].x < PLAY_W) and (BossMode = 2) then
-              if (Bullets[i, bIdx].x + bWidth >= BossX + 8) and
-                (Bullets[i, bIdx].x <= BossX + 23) and
-                (Bullets[i, bIdx].y >= BossY) and
-                (Bullets[i, bIdx].y <= BossY + 15) then
+              if (Bullets[i, bIdx].x + bWidth >= BossX +  8) and
+                 (Bullets[i, bIdx].x          <= BossX + 23) and
+                 (Bullets[i, bIdx].y          >= BossY     ) and
+                 (Bullets[i, bIdx].y          <= BossY + 15) then
               begin
                 if (Bullets[i, bIdx].y >= BossY + 4) and
                   (Bullets[i, bIdx].y <= BossY + 11) then
@@ -542,7 +541,6 @@ begin
                 end;
                 Bullets[i, bIdx].x := INACTIVE;
               end;
-
             if Bullets[i, bIdx].x <> INACTIVE then
             begin
               if WeaponType = 2 then
@@ -556,7 +554,6 @@ begin
             end;
           end;
         end;
-
         if Bullets[i, bIdx].dx <> INACTIVE then
         begin
           Bullets[i, bIdx].dx := Bullets[i, bIdx].dx + 3;
@@ -568,24 +565,22 @@ begin
             Dec(Bullets[i, bIdx].dy, 2);
             for j := 0 to MAX_ENEMIES - 1 do
               if Enemies[j].Active then
-                if (Bullets[i, bIdx].dx + 1 >= Enemies[j].x) and
-                  (Bullets[i, bIdx].dx <= Enemies[j].x + 7) and
-                  (Bullets[i, bIdx].dy + 1 >= Enemies[j].y) and
-                  (Bullets[i, bIdx].dy <= Enemies[j].y + 7) then
+                if (Bullets[i, bIdx].dx + 1 >= Enemies[j].x    ) and
+                   (Bullets[i, bIdx].dx     <= Enemies[j].x + 7) and
+                   (Bullets[i, bIdx].dy + 1 >= Enemies[j].y    ) and
+                   (Bullets[i, bIdx].dy     <= Enemies[j].y + 7) then
                 begin
                   Bullets[i, bIdx].dx := INACTIVE;
                   HitEnemy(j);
                   Break;
                 end;
-
             if (Bullets[i, bIdx].dx <> INACTIVE) and
-              ((BossMode = 1) or (BossMode = 2)) then
-              if (Bullets[i, bIdx].dx + 1 >= BossX) and
-                (Bullets[i, bIdx].dx <= BossX + 23) and
-                (Bullets[i, bIdx].dy + 1 >= BossY) and
-                (Bullets[i, bIdx].dy <= BossY + 15) then
+               ((BossMode = 1) or (BossMode = 2)) then
+              if (Bullets[i, bIdx].dx + 1 >= BossX     ) and
+                 (Bullets[i, bIdx].dx     <= BossX + 23) and
+                 (Bullets[i, bIdx].dy + 1 >= BossY     ) and
+                 (Bullets[i, bIdx].dy     <= BossY + 15) then
                 Bullets[i, bIdx].dx := INACTIVE;
-
             if Bullets[i, bIdx].dx <> INACTIVE then
             begin
               SetPatternAddr(Addr(ptnDouble));
@@ -607,7 +602,7 @@ begin
         SetPatternAddr(Addr(ptnCapsule));
         PutSprite(CapPos.x, CapPos.y, False);
         if (Abs(Integer(CapPos.x) - Positions[0].x) < 7) and
-          (Abs(Integer(CapPos.y) - Positions[0].y) < 7) then
+           (Abs(Integer(CapPos.y) - Positions[0].y) < 7) then
         begin
           CapActive := False;
           Inc(PowerGauge);
@@ -635,9 +630,8 @@ begin
         else
         begin
           PutSprite(dx, dy, False);
-
           if (Abs(dx - (Positions[0].x + 3)) < 3) and
-            (Abs(dy - (Positions[0].y + 4)) < 3) then
+             (Abs(dy - (Positions[0].y + 4)) < 3) then
           begin
             EBullets[i].Active := False;
             HitPlayer;
