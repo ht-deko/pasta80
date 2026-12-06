@@ -200,7 +200,7 @@ var
   Keys: TKeyArray;
   Lives, OptionCount, PowerGauge, ShieldHP, SpeedLevel, Stage, WeaponType: Byte;  
   Positions: array [0..2] of TPosition;
-  Score, HiScore: Integer;
+  Score, HiScore: Real;
   Stars: array [0..7] of TPosition;
 
 procedure DrawMiniGlyph(x, y, c0, c1, c2: Byte);
@@ -250,18 +250,21 @@ begin
   end;
 end;
 
-procedure DrawMiniNum(x, y: Byte; val: Integer; digits: Byte);
+procedure DrawMiniNum(x, y: Byte; val: Real; digits: Byte);
 var
   i, d, cx: Byte;
+  s: string[16];
 begin
-  cx := x + (digits - 1) * 4;
-  for i := 1 to digits do
+  Str(val:digits:0, s);
+  cx := x;
+  for i := 1 to Length(s) do
   begin
-    d := val mod 10;
-    val := val div 10;
+    if s[i] = ' ' then
+      d := 0
+    else
+      d := Ord(s[i]) - 48;
     DrawMiniGlyph(cx, y, MiniDigits[d, 0], MiniDigits[d, 1], MiniDigits[d, 2]);
-    if cx >= 4 then
-      cx := cx - 4;
+    Inc(cx, 4);
   end;
 end;
 

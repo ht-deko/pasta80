@@ -2,7 +2,7 @@ procedure Playing;
   
 var
   i, j, bIdx, BossDir, BossHP, BossMode, BossTimer, BossX, BossY, bWidth, Freq, 
-    HistHead, InvulnTimer, JoyState, SpawnTimer, Step, WaveCount: Byte; 
+    HistHead, InvulnTimer, JoyState, KillCnt, SpawnTimer, Step, WaveCount: Byte; 
   IsAlive, IsDiagMove, MoveDown, MoveLeft, MoveRight, MoveUp, PowKeyPressed, 
     PrevPowKey, PrevShotKey, ShotKeyPressed: Boolean;
   dx, dy: Integer;
@@ -99,12 +99,13 @@ var
     begin
       Enemies[eIdx].Active := False;
       SpawnExplosion(Enemies[eIdx].x, Enemies[eIdx].y);
-      Inc(Score, 10);
+      Score := Score + 10;
       if Score > HiScore then
         HiScore := Score;
       HUDDirty := True;
+      Inc(KillCnt);
       if (not CapActive) and ((Enemies[eIdx].etype = ET_TURRET) or
-        ((Score mod 40) = 0)) then
+        ((KillCnt mod 40) = 0)) then
       begin
         CapActive := True;
         CapPos.x := Enemies[eIdx].x;
@@ -525,7 +526,7 @@ begin
                     BossMode := BM_EXPLODE;
                     BossTimer := 0;
                     FillChar(EBullets, SizeOf(EBullets), 0);
-                    Inc(Score, Stage * 200);
+                    Score := Score + Stage * 200;
                     if Score > HiScore then
                       HiScore := Score;
                     HUDDirty := True;
@@ -600,7 +601,7 @@ begin
           Inc(PowerGauge);
           if PowerGauge > 5 then
             PowerGauge := 1;
-          Inc(Score, 50);
+          Score := Score + 50;
           if Score > HiScore then
             HiScore := Score;
           HUDDirty := True;

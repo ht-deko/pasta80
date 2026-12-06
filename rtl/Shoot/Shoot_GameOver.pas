@@ -6,7 +6,7 @@ begin
   FillScreen(clWhite);
   RepaintLCD;
   GotoXY(4, 1);
-  Writeln('SCORE: ', Score);
+  Writeln('SCORE: ', Score:0:0);
   Cnt := 90;
   repeat
     Dec(Cnt);
@@ -25,7 +25,7 @@ begin
     GotoXY(3, 2);
     Writeln('--- GAME OVER ---');
     GotoXY(4, 4);
-    Writeln('HI: ', HiScore);
+    Writeln('HI: ', HiScore:0:0);
     Cnt := 25;
     while (not KeyPressed) and (Cnt > 0) do
     begin
