@@ -1,9 +1,10 @@
 procedure Playing;
+  
 var
-  Freq, bIdx, HistHead, i, j, SpawnTimer, InvulnTimer, WaveCount, JoyState,
-    Step, bWidth, BossMode, BossX, BossY, BossHP, BossDir, BossTimer: Byte;
-  IsAlive, IsDiagMove, PrevShotKey, ShotKeyPressed, PrevPowKey, PowKeyPressed,
-    MoveUp, MoveDown, MoveLeft, MoveRight: Boolean;
+  i, j, bIdx, BossDir, BossHP, BossMode, BossTimer, BossX, BossY, bWidth, Freq, 
+    HistHead, InvulnTimer, JoyState, SpawnTimer, Step, WaveCount: Byte; 
+  IsAlive, IsDiagMove, MoveDown, MoveLeft, MoveRight, MoveUp, PowKeyPressed, 
+    PrevPowKey, PrevShotKey, ShotKeyPressed: Boolean;
   dx, dy: Integer;
   
   procedure SpawnExplosion(ex, ey: Byte);
@@ -49,21 +50,23 @@ var
         Enemies[k].x := PLAY_W - 7;
         Enemies[k].y := ey;
         Enemies[k].Phase := 0;
-        if etype = 3 then
-          Enemies[k].HP := 3 + Stage
-        else if etype = 2 then
-        begin
-          distX := Integer(PLAY_W - 7) - Positions[0].x;
-          if distX < 16 then
-            distX := 16;
-          Enemies[k].HP := (Integer(Positions[0].y) shl 5) div distX;
-          if Enemies[k].HP < 3 then
-            Enemies[k].HP := 3;
-          if Enemies[k].HP > 24 then
-            Enemies[k].HP := 24;
-        end
+        case etype of
+          ET_METEOR:
+            begin
+              distX := Integer(PLAY_W - 7) - Positions[0].x;
+              if distX < 16 then
+                distX := 16;
+              Enemies[k].HP := (Integer(Positions[0].y) shl 5) div distX;
+              if Enemies[k].HP < 3 then
+                Enemies[k].HP := 3;
+              if Enemies[k].HP > 24 then
+                Enemies[k].HP := 24;
+            end;
+          ET_TURRET:
+            Enemies[k].HP := 3 + Stage;
         else
           Enemies[k].HP := 1;
+        end;  
         Exit;
       end;
   end;
@@ -88,7 +91,7 @@ var
 
   procedure HitEnemy(eIdx: Byte);
   begin
-    if Enemies[eIdx].etype = 2 then
+    if Enemies[eIdx].etype = ET_METEOR then
       Enemies[eIdx].HP := 0
     else
       Dec(Enemies[eIdx].HP);
@@ -100,7 +103,7 @@ var
       if Score > HiScore then
         HiScore := Score;
       HUDDirty := True;
-      if (not CapActive) and ((Enemies[eIdx].etype = 3) or
+      if (not CapActive) and ((Enemies[eIdx].etype = ET_TURRET) or
         ((Score mod 40) = 0)) then
       begin
         CapActive := True;
@@ -127,10 +130,10 @@ var
       Dec(Lives);
       OptionCount := 0;
       SpeedLevel := 1;
-      WeaponType := 0;
+      WeaponType := WT_NORMAL;
       PowerGauge := 0;
       HUDDirty := True;
-      if BossMode > 0 then
+      if BossMode <> BM_NONE then
       begin
         FillChar(Bullets, SizeOf(Bullets), INACTIVE);
         FillChar(EBullets, SizeOf(EBullets), 0);
@@ -146,7 +149,7 @@ var
   end;
 
 begin
-  BossMode    := 0;
+  BossMode    := BM_NONE;
   Lives       := 2;
   OptionCount := 0;
   PowerGauge  := 0;
@@ -155,7 +158,7 @@ begin
   SpawnTimer  := 30;
   SpeedLevel  := 1;
   WaveCount   := 0;
-  WeaponType  := 0;
+  WeaponType  := WT_NORMAL;
   for i := 0 to 7 do
   begin
     Stars[i].x := (i * 13) mod PLAY_W;
@@ -180,7 +183,7 @@ begin
     for i := 0 to 7 do
     begin
       Step := (i and 1) + 1;
-      if (BossMode = 0) and (WaveCount = 0) and (SpawnTimer > 10) then
+      if (BossMode = BM_NONE) and (WaveCount = 0) and (SpawnTimer > 10) then
         Step := Step * 3;
       if Stars[i].x >= Step then
         Stars[i].x := Stars[i].x - Step
@@ -201,16 +204,11 @@ begin
       CanSelectPowerUp(PowerGauge) then
     begin
       case PowerGauge of
-        1:
-          Inc(SpeedLevel);
-        2:
-          WeaponType := 1;
-        3:
-          WeaponType := 2;
-        4:
-          Inc(OptionCount);
-        5:
-          ShieldHP := 3;
+        1: Inc(SpeedLevel);
+        2: WeaponType := WT_DOUBLE;
+        3: WeaponType := WT_LASER;
+        4: Inc(OptionCount);
+        5: ShieldHP := 3;
       end;
       PowerGauge := 0;
       HUDDirty := True;
@@ -263,7 +261,7 @@ begin
           begin
             Bullets[i, bIdx].x := Positions[i].x + 7;
             Bullets[i, bIdx].y := Positions[i].y + 4;
-            if (WeaponType = 1) and (Positions[i].y >= 2) then
+            if (WeaponType = WT_DOUBLE) and (Positions[i].y >= 2) then
             begin
               Bullets[i, bIdx].dx := Positions[i].x + 6;
               Bullets[i, bIdx].dy := Positions[i].y + 2;
@@ -275,13 +273,13 @@ begin
     PrevShotKey := ShotKeyPressed;
 
     { ウェーブ進行 or ボス戦 }
-    if BossMode = 0 then
+    if BossMode = BM_NONE then
     begin
       if SpawnTimer > 0 then
         Dec(SpawnTimer)
       else if WaveCount >= 10 then
       begin
-        BossMode := 1;
+        BossMode := BM_APPEAR;
         BossX := PLAY_W - 1;
         BossY := 16;
         BossHP := 18 + Stage * 6;
@@ -292,28 +290,24 @@ begin
       begin
         Inc(WaveCount);
         case WaveCount and 3 of
-          0:
-            begin
-              SpawnEnemy(0,  6);
-              SpawnEnemy(0, 22);
-              SpawnEnemy(0, 36);
+         0: begin
+              SpawnEnemy(ET_RING,  6);
+              SpawnEnemy(ET_RING, 22);
+              SpawnEnemy(ET_RING, 36);
               SpawnTimer := 36;
             end;
-          1:
-            begin
-              SpawnEnemy(1, 18);
-              SpawnEnemy(4, 40);
+         1: begin
+              SpawnEnemy(ET_WAVE, 18);
+              SpawnEnemy(ET_WALKER, 40);
               SpawnTimer := 24;
             end;
-          2:
-            begin
-              SpawnEnemy(2, 0);
+         2: begin
+              SpawnEnemy(ET_METEOR, 0);
               SpawnTimer := 26;
             end;
-          3:
-            begin
-              SpawnEnemy(3, 12 + (Freq and 15));
-              SpawnEnemy(4, 40);
+         3: begin
+              SpawnEnemy(ET_TURRET, 12 + (Freq and 15));
+              SpawnEnemy(ET_WALKER, 40);
               SpawnTimer := 44;
             end;
         end;
@@ -325,7 +319,7 @@ begin
       if Enemies[i].Active then
       begin
         case Enemies[i].etype of
-          0:
+          ET_RING:
             begin
               Inc(Enemies[i].Phase);
               if Enemies[i].x >= 2 then
@@ -333,8 +327,8 @@ begin
               else
                 Enemies[i].Active := False;
             end;
-          1:
-            begin
+          ET_WAVE:
+             begin
               Inc(Enemies[i].Phase);
               if Enemies[i].x >= 1 then
                 Dec(Enemies[i].x)
@@ -348,7 +342,7 @@ begin
               else if Enemies[i].y > 1 then
                 Dec(Enemies[i].y);
             end;
-          2:
+          ET_METEOR:
             begin
               if Enemies[i].x >= 2 then
                 Dec(Enemies[i].x, 2)
@@ -364,7 +358,7 @@ begin
                   Enemies[i].Active := False;
               end;
             end;
-          3:
+          ET_TURRET:
             begin
               Inc(Enemies[i].Phase);
               if (Enemies[i].Phase and 1) = 0 then
@@ -384,7 +378,7 @@ begin
                   -384 - (Integer(Stage - 1) shl 5), dy);
               end;
             end;
-          4:
+          ET_WALKER:
             begin
               Inc(Enemies[i].Phase);
               if (Enemies[i].Phase and 16) = 0 then
@@ -401,8 +395,8 @@ begin
 
         if Enemies[i].Active then
         begin
-          if (Enemies[i].etype = 4) and ((Enemies[i].Phase and 16) <> 0) then
-            SetPatternAddr(Addr(ptnEnemy[4, 0]))
+          if (Enemies[i].etype = ET_WALKER) and ((Enemies[i].Phase and 16) <> 0) then
+            SetPatternAddr(Addr(ptnEnemy[ET_WALKER, 0]))
           else
             SetPatternAddr(Addr(ptnEnemy[Enemies[i].etype,
               (Enemies[i].Phase shr 2) mod 3]));
@@ -417,19 +411,19 @@ begin
       end;
 
     { ボス処理 }
-    if BossMode > 0 then
+    if BossMode <> BM_NONE then
     begin
       Inc(BossTimer);
       case BossMode of
-        1:
+        BM_APPEAR:
           if BossX > PLAY_W - 26 then
             Dec(BossX)
           else
           begin
-            BossMode := 2;
+            BossMode := BM_BATTLE;
             BossTimer := 0;
           end;
-        2:
+        BM_BATTLE:
           begin
             if (BossTimer and 1) = 0 then
             begin
@@ -452,13 +446,13 @@ begin
               FireBullet(BossX + 4, BossY + 7, -384,  140);
             end;
           end;
-        3:
+        BM_EXPLODE:
           begin
             if (BossTimer and 3) = 0 then
               SpawnExplosion(BossX + (BossTimer and 15), BossY + ((BossTimer shr 1) and 7));
             if BossTimer >= 36 then
             begin
-              BossMode := 0;
+              BossMode := BM_NONE;
               Inc(Stage);
               WaveCount := 0;
               SpawnTimer := 35;
@@ -466,8 +460,7 @@ begin
             end;
           end;
       end;
-
-      if (BossMode = 1) or (BossMode = 2) then
+      if BossMode in [BM_APPEAR, BM_BATTLE] then
       begin
         for Step := 0 to 5 do
         begin
@@ -477,7 +470,6 @@ begin
           else
             PutSprite(BossX + ((Step - 3) shl 3), BossY + 8, False);
         end;
-
         if (Positions[0].x + 7 >= BossX) and (Positions[0].x <= BossX + 23) and
            (Positions[0].y + 6 >= BossY) and (Positions[0].y <= BossY + 15) then
           HitPlayer;
@@ -485,7 +477,7 @@ begin
     end;
 
     { 自機弾の移動・当たり判定・描画 }
-    if WeaponType = 2 then
+    if WeaponType = WT_LASER then
       bWidth := 18
     else
       bWidth := 2;
@@ -494,7 +486,7 @@ begin
       begin
         if Bullets[i, bIdx].x <> INACTIVE then
         begin
-          if WeaponType = 2 then
+          if WeaponType = WT_LASER then
           begin
             Bullets[i, bIdx].x := Bullets[i, bIdx].x + 7;
             Bullets[i, bIdx].y := Positions[i].y + 4;
@@ -513,11 +505,11 @@ begin
                    (Bullets[i, bIdx].y          <= Enemies[j].y + 7) then
                 begin
                   Bullets[i, bIdx].x := INACTIVE;
-                  if Enemies[j].etype <> 2 then
+                  if Enemies[j].etype <> ET_METEOR then
                     HitEnemy(j);
                   Break;
                 end;
-            if (Bullets[i, bIdx].x < PLAY_W) and (BossMode = 2) then
+            if (Bullets[i, bIdx].x < PLAY_W) and (BossMode = BM_BATTLE) then
               if (Bullets[i, bIdx].x + bWidth >= BossX +  8) and
                  (Bullets[i, bIdx].x          <= BossX + 23) and
                  (Bullets[i, bIdx].y          >= BossY     ) and
@@ -530,7 +522,7 @@ begin
                   SpawnExplosion(BossX + 9, BossY + 4);
                   if BossHP = 0 then
                   begin
-                    BossMode := 3;
+                    BossMode := BM_EXPLODE;
                     BossTimer := 0;
                     FillChar(EBullets, SizeOf(EBullets), 0);
                     Inc(Score, Stage * 200);
@@ -543,7 +535,7 @@ begin
               end;
             if Bullets[i, bIdx].x <> INACTIVE then
             begin
-              if WeaponType = 2 then
+              if WeaponType = WT_LASER then
                 Draw(Bullets[i, bIdx].x, Bullets[i, bIdx].y,
                   Bullets[i, bIdx].x + 17, Bullets[i, bIdx].y, clBlack)
               else
@@ -575,7 +567,7 @@ begin
                   Break;
                 end;
             if (Bullets[i, bIdx].dx <> INACTIVE) and
-               ((BossMode = 1) or (BossMode = 2)) then
+               (BossMode in [BM_APPEAR, BM_BATTLE]) then
               if (Bullets[i, bIdx].dx + 1 >= BossX     ) and
                  (Bullets[i, bIdx].dx     <= BossX + 23) and
                  (Bullets[i, bIdx].dy + 1 >= BossY     ) and

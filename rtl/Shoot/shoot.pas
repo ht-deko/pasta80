@@ -5,6 +5,7 @@ program Shoot;
 {$i shoot_graph.pas}
 
 type
+
   TBullet = record
     x, y: Byte;
     dx, dy: Byte;
@@ -32,8 +33,27 @@ type
   TPosition = record
     x, y: Byte;
   end;
-
+ 
 const
+{ ボス状態 }
+  BM_NONE    = 0;
+  BM_APPEAR  = 1;
+  BM_BATTLE  = 2;
+  BM_EXPLODE = 3;
+
+  { 敵種別 }
+  ET_RING   = 0;
+  ET_WAVE   = 1;
+  ET_METEOR = 2;
+  ET_TURRET = 3;
+  ET_WALKER = 4;
+
+  { 武器種別 }
+  WT_NORMAL = 0;
+  WT_DOUBLE = 1;
+  WT_LASER  = 2;
+
+  { その他 }
   INACTIVE = 255;
   PLAY_W = 97;
   MAX_ENEMIES = 8;
@@ -69,25 +89,25 @@ const
   { 敵 }
   ptnEnemy: array [0..4, 0..2] of TPattern = 
   (
-    { 0: 編隊 }
+    { etRing: 編隊 }
     (
       ($3C, $7E, $66, $C3, $C3, $66, $7E, $3C), 
       ($18, $3C, $3C, $24, $24, $3C, $3C, $18), 
       ($10, $38, $38, $38, $38, $38, $38, $10)
     ),
-    { 1: サインカーブ }
+    { etWave: サインカーブ }
     (
       ($18, $3C, $7E, $DB, $DB, $66, $42, $81), 
       ($18, $3C, $7E, $DB, $7E, $3C, $18, $00),
       ($18, $3C, $7E, $DB, $5A, $24, $00, $00)
     ),
-    { 2: 隕石 }
+    { etMeteor: 隕石 }
     (
       ($18, $34, $62, $76, $FC, $FC, $78, $30), 
       ($18, $34, $62, $76, $FC, $FC, $78, $30), 
       ($18, $34, $62, $76, $FC, $FC, $78, $30)
     ),
-    { 3: 砲台 }
+    { etTurret: 砲台 }
     (
       ($18, $18, $7E, $FB, $D9, $9B, $C7, $FF), 
       ($18, $18, $7E, $DB, $DB, $DB, $C3, $FF), 
@@ -98,7 +118,7 @@ const
       ($18, $99, $FF, $DF, $9B, $D9, $E3, $7E)  
 }
     ),
-    { 4: 歩行 }
+    { etWalker: 歩行 }
     (
       ($00, $8C, $5E, $3A, $3E, $5E, $8C, $00), 
       ($00, $4C, $9E, $3A, $7E, $9E, $4C, $00), 
@@ -175,7 +195,7 @@ const
     ( 9, 10, 13,  6,  9,  8, 15), { 4: OPTION  }
     (12,  5,  6,  4,  7,  3, 15)  { 5: SHIELD  }
   );
-
+ 
 var
   Bullets: array [0..2, 0..1] of TBullet;
   CapActive, HUDDirty: Boolean;
@@ -197,12 +217,9 @@ begin
   for col := 0 to 2 do
   begin
     case col of
-      0:
-        b := c0;
-      1:
-        b := c1;
-      2:
-        b := c2;
+      0: b := c0;
+      1: b := c1;
+      2: b := c2;
     end;
     if (b and $01) <> 0 then
       Plot(x + col, y, clBlack)
@@ -258,16 +275,11 @@ end;
 function CanSelectPowerUp(slot: Byte): Boolean;
 begin
   case slot of
-    1:
-      CanSelectPowerUp := (SpeedLevel < 3);
-    2:
-      CanSelectPowerUp := (WeaponType <> 1);
-    3:
-      CanSelectPowerUp := (WeaponType <> 2);
-    4:
-      CanSelectPowerUp := (OptionCount < 2);
-    5:
-      CanSelectPowerUp := (ShieldHP = 0);
+    1: CanSelectPowerUp := (SpeedLevel < 3);
+    2: CanSelectPowerUp := (WeaponType <> WT_DOUBLE);
+    3: CanSelectPowerUp := (WeaponType <> WT_LASER);
+    4: CanSelectPowerUp := (OptionCount < 2);
+    5: CanSelectPowerUp := (ShieldHP = 0);
   else
     CanSelectPowerUp := False;
   end;
