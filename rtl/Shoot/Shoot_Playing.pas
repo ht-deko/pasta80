@@ -2,11 +2,11 @@ procedure Playing;
   
 var
   i, j, bIdx, BossDir, BossHP, BossMode, BossTimer, BossX, BossY, bWidth, Freq, 
-    HistHead, InvulnTimer, JoyState, KillCnt, SpawnTimer, Step, WaveCount: Byte; 
-  IsAlive, IsDiagMove, MoveDown, MoveLeft, MoveRight, MoveUp, PowKeyPressed, 
+    HistHead, InvulnTimer, JoyState, KillCnt, px, py, SpawnTimer, Step, WaveCount: Byte; 
+  IsAlive, MoveDown, MoveLeft, MoveRight, MoveUp, PowKeyPressed, 
     PrevPowKey, PrevShotKey, ShotKeyPressed: Boolean;
-  dx, dy: Integer;
-  
+  bx, by, dx, dy, ebX, ebY: Integer;
+
   procedure SpawnExplosion(ex, ey: Byte);
   var
     k: Byte;
@@ -222,24 +222,23 @@ begin
     MoveRight := ((Keys[4] and $02) <> 0) or ((JoyState and $10) <> 0);
     MoveLeft  := ((Keys[4] and $01) <> 0) or ((JoyState and $08) <> 0);
 
-    IsDiagMove := (MoveUp or MoveDown) and (MoveLeft or MoveRight);
-    if not(IsDiagMove and ((Freq and 3) = 0)) then
+    for Step := 1 to SpeedLevel do
     begin
-      for Step := 1 to SpeedLevel do
-      begin
-        if MoveDown  and (Positions[0].y < 40) then
-          Inc(Positions[0].y);
-        if MoveUp    and (Positions[0].y > 0) then
-          Dec(Positions[0].y);
-        if MoveRight and (Positions[0].x < PLAY_W - 10) then
-          Inc(Positions[0].x);
-        if MoveLeft  and (Positions[0].x > 0) then
-          Dec(Positions[0].x);
-      end;
+      if MoveDown  and (Positions[0].y < 40) then
+        Inc(Positions[0].y);
+      if MoveUp    and (Positions[0].y > 0) then
+        Dec(Positions[0].y);
+      if MoveRight and (Positions[0].x < PLAY_W - 10) then
+        Inc(Positions[0].x);
+      if MoveLeft  and (Positions[0].x > 0) then
+        Dec(Positions[0].x);
     end;
 
+    px := Positions[0].x;
+    py := Positions[0].y;
+
     { オプション履歴更新＆描画 }
-    if (Positions[0].x <> Last.x) or (Positions[0].y <> Last.y) then
+    if (px <> Last.x) or (py <> Last.y) then
     begin
       Hist[HistHead] := Positions[0];
       HistHead := (HistHead + 1) and 31;
@@ -369,14 +368,14 @@ begin
                   Enemies[i].Active := False;
               if (Enemies[i].Phase and 31) = 16 then
               begin
-                if Positions[0].y > Enemies[i].y + 6 then
-                  dy := 160
-                else if Positions[0].y + 6 < Enemies[i].y then
-                  dy := -160
+                if py > Enemies[i].y + 6 then
+                  ebY := 160
+                else if py + 6 < Enemies[i].y then
+                  ebY := -160
                 else
-                  dy := 0;
+                  ebY := 0;
                 FireBullet(Enemies[i].x, Enemies[i].y + 3,
-                  -384 - (Integer(Stage - 1) shl 5), dy);
+                  -384 - (Integer(Stage - 1) shl 5), ebY);
               end;
             end;
           ET_WALKER:
@@ -402,12 +401,14 @@ begin
             SetPatternAddr(Addr(ptnEnemy[Enemies[i].etype,
               (Enemies[i].Phase shr 2) mod 3]));
           PutSprite(Enemies[i].x, Enemies[i].y, False);
-          if (Abs(Integer(Enemies[i].x) - Positions[0].x) < 6) and
-             (Abs(Integer(Enemies[i].y) - Positions[0].y) < 6) then
-          begin
-            Enemies[i].Active := False;
-            HitPlayer;
-          end;
+
+          if InvulnTimer = 0 then
+            if (Abs(Integer(Enemies[i].x) - px) < 6) and
+               (Abs(Integer(Enemies[i].y) - py) < 6) then
+            begin
+              Enemies[i].Active := False;
+              HitPlayer;
+            end;
         end;
       end;
 
@@ -442,19 +443,6 @@ begin
             end;
             if (BossTimer mod (34 - (Stage and 3) * 4)) = 0 then
             begin
-{
-              if OptionCount = 2 then
-              begin
-                if Positions[0].y > BossY + 10 then
-                  dy := 160
-                else if Positions[0].y + 6 < BossY + 4 then
-                  dy := -160
-                else
-                  dy := 0;
-              end
-              else
-                dy := 0;
-}
               FireBullet(BossX + 4, BossY + 7, -384, - 140);
               FireBullet(BossX + 4, BossY + 7, -420, 0    );
               FireBullet(BossX + 4, BossY + 7, -384, + 140);
@@ -484,53 +472,64 @@ begin
           else
             PutSprite(BossX + ((Step - 3) shl 3), BossY + 8, False);
         end;
-        if (Positions[0].x + 7 >= BossX) and (Positions[0].x <= BossX + 23) and
-           (Positions[0].y + 6 >= BossY) and (Positions[0].y <= BossY + 15) then
-          HitPlayer;
+        if InvulnTimer = 0 then
+          if (px + 7 >= BossX) and (px <= BossX + 23) and
+             (py + 6 >= BossY) and (py <= BossY + 15) then
+            HitPlayer;
       end;
     end;
 
-    { 自機弾の移動・当たり判定・描画 }
+{ 自機弾の移動・当たり判定・描画 }
     if WeaponType = WT_LASER then
       bWidth := 18
     else
+    begin
       bWidth := 2;
+      SetPatternAddr(Addr(ptnBullet));
+    end;
     for i := 0 to OptionCount do
       for bIdx := 0 to 1 do
       begin
-        if Bullets[i, bIdx].x <> INACTIVE then
+        bx := Bullets[i, bIdx].x;
+        if bx <> INACTIVE then
         begin
           if WeaponType = WT_LASER then
           begin
-            Bullets[i, bIdx].x := Bullets[i, bIdx].x + 7;
-            Bullets[i, bIdx].y := Positions[i].y + 4;
+            bx := bx + 7;
+            by := Positions[i].y + 4;
+            Bullets[i, bIdx].y := by;
           end
           else
-            Bullets[i, bIdx].x := Bullets[i, bIdx].x + 4;
-          if Bullets[i, bIdx].x > PLAY_W - bWidth then
+          begin
+            bx := bx + 4;
+            by := Bullets[i, bIdx].y;
+          end;
+          if bx > PLAY_W - bWidth then
             Bullets[i, bIdx].x := INACTIVE
           else
           begin
+            Bullets[i, bIdx].x := bx;
             for j := 0 to MAX_ENEMIES - 1 do
               if Enemies[j].Active then
-                if (Bullets[i, bIdx].x + bWidth >= Enemies[j].x    ) and
-                   (Bullets[i, bIdx].x          <= Enemies[j].x + 7) and
-                   (Bullets[i, bIdx].y          >= Enemies[j].y    ) and
-                   (Bullets[i, bIdx].y          <= Enemies[j].y + 7) then
+                if (bx + bWidth >= Enemies[j].x    ) and
+                   (bx          <= Enemies[j].x + 7) and
+                   (by          >= Enemies[j].y    ) and
+                   (by          <= Enemies[j].y + 7) then
                 begin
+                  bx := INACTIVE;
                   Bullets[i, bIdx].x := INACTIVE;
                   if Enemies[j].etype <> ET_METEOR then
                     HitEnemy(j);
                   Break;
                 end;
-            if (Bullets[i, bIdx].x < PLAY_W) and (BossMode = BM_BATTLE) then
-              if (Bullets[i, bIdx].x + bWidth >= BossX +  8) and
-                 (Bullets[i, bIdx].x          <= BossX + 23) and
-                 (Bullets[i, bIdx].y          >= BossY     ) and
-                 (Bullets[i, bIdx].y          <= BossY + 15) then
+            if (bx <> INACTIVE) and (BossMode = BM_BATTLE) then
+              if (bx + bWidth >= BossX +  8) and
+                 (bx          <= BossX + 23) and
+                 (by          >= BossY     ) and
+                 (by          <= BossY + 15) then
               begin
-                if (Bullets[i, bIdx].y >= BossY + 4) and
-                  (Bullets[i, bIdx].y <= BossY + 11) then
+                if (by >= BossY + 4) and
+                   (by <= BossY + 11) then
                 begin
                   Dec(BossHP);
                   SpawnExplosion(BossX + 9, BossY + 4);
@@ -545,57 +544,62 @@ begin
                     HUDDirty := True;
                   end;
                 end;
+                bx := INACTIVE;
                 Bullets[i, bIdx].x := INACTIVE;
               end;
-            if Bullets[i, bIdx].x <> INACTIVE then
+            if bx <> INACTIVE then
             begin
               if WeaponType = WT_LASER then
-                Draw(Bullets[i, bIdx].x, Bullets[i, bIdx].y,
-                  Bullets[i, bIdx].x + 17, Bullets[i, bIdx].y, clBlack)
+                Draw(bx, by, bx + 17, by, clBlack) { LASER }
               else
-              begin
-                SetPatternAddr(Addr(ptnBullet));
-                PutSprite(Bullets[i, bIdx].x, Bullets[i, bIdx].y, False);
-              end;
+                PutSprite(bx, by, False);          { 通常弾 }
             end;
           end;
         end;
-        if Bullets[i, bIdx].dx <> INACTIVE then
+        dx := Bullets[i, bIdx].dx;
+        if dx <> INACTIVE then
         begin
-          Bullets[i, bIdx].dx := Bullets[i, bIdx].dx + 3;
-          if (Bullets[i, bIdx].dx > PLAY_W - 2) or
-            (Bullets[i, bIdx].dy < 2) then
+          dx := dx + 3;
+          dy := Bullets[i, bIdx].dy;
+          if (dx > PLAY_W - 2) or (dy < 2) then
             Bullets[i, bIdx].dx := INACTIVE
           else
           begin
-            Dec(Bullets[i, bIdx].dy, 2);
+            Dec(dy, 2);
+            Bullets[i, bIdx].dx := dx;
+            Bullets[i, bIdx].dy := dy;
             for j := 0 to MAX_ENEMIES - 1 do
               if Enemies[j].Active then
-                if (Bullets[i, bIdx].dx + 1 >= Enemies[j].x    ) and
-                   (Bullets[i, bIdx].dx     <= Enemies[j].x + 7) and
-                   (Bullets[i, bIdx].dy + 1 >= Enemies[j].y    ) and
-                   (Bullets[i, bIdx].dy     <= Enemies[j].y + 7) then
+                if (dx + 1 >= Enemies[j].x    ) and
+                   (dx     <= Enemies[j].x + 7) and
+                   (dy + 1 >= Enemies[j].y    ) and
+                   (dy     <= Enemies[j].y + 7) then
                 begin
+                  dx := INACTIVE;
                   Bullets[i, bIdx].dx := INACTIVE;
                   HitEnemy(j);
                   Break;
                 end;
-            if (Bullets[i, bIdx].dx <> INACTIVE) and
+            if (dx <> INACTIVE) and
                (BossMode in [BM_APPEAR, BM_BATTLE]) then
-              if (Bullets[i, bIdx].dx + 1 >= BossX     ) and
-                 (Bullets[i, bIdx].dx     <= BossX + 23) and
-                 (Bullets[i, bIdx].dy + 1 >= BossY     ) and
-                 (Bullets[i, bIdx].dy     <= BossY + 15) then
+              if (dx + 1 >= BossX     ) and
+                 (dx     <= BossX + 23) and
+                 (dy + 1 >= BossY     ) and
+                 (dy     <= BossY + 15) then
+              begin
+                dx := INACTIVE;
                 Bullets[i, bIdx].dx := INACTIVE;
-            if Bullets[i, bIdx].dx <> INACTIVE then
+              end;
+            if dx <> INACTIVE then
             begin
-              SetPatternAddr(Addr(ptnDouble));
-              PutSprite(Bullets[i, bIdx].dx, Bullets[i, bIdx].dy, False);
+              { DOUBLE 弾 }
+              Plot(dx, dy + 1, clBlack);
+              Plot(dx + 1, dy, clBlack);
             end;
           end;
         end;
       end;
-
+      
     { パワーカプセル処理 }
     if CapActive then
     begin
@@ -607,8 +611,8 @@ begin
       begin
         SetPatternAddr(Addr(ptnCapsule));
         PutSprite(CapPos.x, CapPos.y, False);
-        if (Abs(Integer(CapPos.x) - Positions[0].x) < 7) and
-           (Abs(Integer(CapPos.y) - Positions[0].y) < 7) then
+        if (Abs(Integer(CapPos.x) - px) < 7) and
+           (Abs(Integer(CapPos.y) - py) < 7) then
         begin
           CapActive := False;
           Inc(PowerGauge);
@@ -627,21 +631,24 @@ begin
     for i := 0 to MAX_EBULLETS - 1 do
       if EBullets[i].Active then
       begin
-        EBullets[i].x := EBullets[i].x + EBullets[i].vx;
-        EBullets[i].y := EBullets[i].y + EBullets[i].vy;
-        dx := EBullets[i].x shr 8;
-        dy := EBullets[i].y shr 8;
+        ebX := EBullets[i].x + EBullets[i].vx;
+        ebY := EBullets[i].y + EBullets[i].vy;
+        EBullets[i].x := ebX;
+        EBullets[i].y := ebY;
+        dx := ebX shr 8;
+        dy := ebY shr 8;
         if (dx < 0) or (dx > PLAY_W - 2) or (dy < 0) or (dy > 46) then
           EBullets[i].Active := False
         else
         begin
           PutSprite(dx, dy, False);
-          if (Abs(dx - (Positions[0].x + 3)) < 3) and
-             (Abs(dy - (Positions[0].y + 4)) < 3) then
-          begin
-            EBullets[i].Active := False;
-            HitPlayer;
-          end;
+          if InvulnTimer = 0 then
+            if (Abs(dx - (px + 3)) < 3) and
+               (Abs(dy - (py + 4)) < 3) then
+            begin
+              EBullets[i].Active := False;
+              HitPlayer;
+            end;
         end;
       end;
 
@@ -658,17 +665,17 @@ begin
     if (InvulnTimer = 0) or Odd(Freq) then
     begin
       SetPatternAddr(Addr(ptnPlayer[Odd(Freq)]));
-      PutSprite(Positions[0].x, Positions[0].y, False);
+      PutSprite(px, py, False);
       if ShieldHP > 0 then
       begin
         SetPatternAddr(Addr(ptnShield));
-        PutSprite(Positions[0].x + 7, Positions[0].y, False);
+        PutSprite(px + 7, py, False);
       end;
     end;
 
     UpdateLCD(0, 0, PLAY_W, 47);
     if HUDDirty then
       DrawHUD;
-    Delay(10);
+    {Delay(1);}
   end;
 end;
