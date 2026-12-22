@@ -604,6 +604,8 @@ The following external tools are supported for running compiled programs on the 
 * [Fab Agon Emulator](https://github.com/tomm/fab-agon-emulator) for Agon Light/Console8 programs.
   * Please note that in this case you need to configure the emulator location (`fabagon`) in `.pasta80.cfg`, and it needs to point to the *directory, not the binary*.
   * PASTA/80 will write files to a folder `pasta80.tmp` and create a custom `autoexec.txt` to manage the automatic start (backing up and restoring your original file, if needed).
+* [g800](https://ver0.sakura.ne.jp/pc/index.html) for PC-G850 programs.
+  * Launch parameters can be configured in `.pasta80.cfg`.
 
 As mentioned before, everything that is in your `PATH` should be detected automatically. There are some exceptions, though, so it makes sense to copy `misc/.pasta80.cfg` to your home directory and adapt it. Use the `--config` parameter to let PASTA/80 check your setup and get feedback on what is in place and what is missing.
 
