@@ -753,7 +753,7 @@ const
     (Min: $0000; Max: $0000),
     (Min: $0100; Max: $0100),
     (Min: $0100; Max: $0100),
-    (Min: $0100; Max: $0100)
+    (Min: $0100; Max: $7FFF)
   );
 
   (**
@@ -1461,7 +1461,7 @@ end;
 function GetMaxLimit(WithOverlays: Boolean): Integer;
 begin
   Result := $FFFF;
-  if (Format = tfMOSlet) and (Result > $7FFF) then Result := $7FFF;
+  if ((Format = tfMOSlet) or (Binary = btG850)) and (Result > $7FFF) then Result := $7FFF;
   if WithOverlays and (CurrentOverlay <> 0) and (Result > OverlayLimits[Binary]) then
     Result := OverlayLimits[Binary];
 end;
@@ -9231,7 +9231,7 @@ begin
       Error('Assembly failed (see output for details).');
 
     if Binary = btG850 then
-      BinToHexFile(BinFile, ChangeExt(BinFile, '.hex'), $0100);
+      BinToHexFile(BinFile, ChangeExt(BinFile, '.hex'), GetOrigin);
 
     Duration := (GetMSCount - StartTime) / 1000.0;
 
