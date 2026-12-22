@@ -492,6 +492,7 @@ Some symbols are predefined to reflect the compiler itself, the current target p
 | `SYS_ZX48` | For the ZX Spectrum 48K target |
 | `SYS_ZX128`| For the ZX Spectrum 128K target |
 | `SYS_ZXNEXT`| For the ZX Spectrum Next target |
+| `SYS_G850`| For the PC-G850 target |
 | `OPT_PRINTER`| Reflects `--printer` switch usage |
 | `OPT_VT100`| Reflects `--vt100` switch usage |
 | `OPT_RELEASE`| Reflects `--release` switch usage |
