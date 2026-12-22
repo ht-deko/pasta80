@@ -10,6 +10,7 @@ PASTA/80 is a simple [Pascal](https://en.wikipedia.org/wiki/Pascal_(programming_
 * [CP/M](#cpm-targets) 2.2 / 3.0
 * [MSX](#msx-targets) with MSX-DOS 1 / 2
 * [ZX Spectrum](#zx-spectrum-targets) 48K / 128K / Next
+* [SHARP PC-G850](#sharp-pc-g850-targets) G850 / G850S / G850V / G850VS
 
 The default target is CP/M 2.2.
 
@@ -163,6 +164,16 @@ pasta80 --next hello.pas    # Compiles for ZX Spectrum Next
 ```
 
 The main difference between the three (currently) is that the ZX Spectrum Next target supports file IO (on the SD card), while the other two do not. The remaining routines are mostly the same. Screen output is handled via `rst $10` in the ROM. In all three cases the binaries are expected to be run from address $8000 (by default, see below).
+
+### SHARP PC-G850 targets
+Use `--g850` to compile for SHARP PC-G850 Pocket Computer.
+
+<img width="548" height="183" alt="image" src="https://github.com/user-attachments/assets/1eae1e9f-a10d-4ce3-8177-f17252bf6c6a" />
+<img width="548" height="183" alt="image" src="https://github.com/user-attachments/assets/623a63a8-0be3-4be2-8878-dfad17f5622f" />
+
+**See also:**
+
+ - [PC-G850 用に PASTA/80 をビルドする (Qiita)](https://qiita.com/ht_deko/items/1de474021e9b1a5de853)
 
 #### Tapes, snapshots and runnable directories
 
@@ -320,6 +331,7 @@ address is $FFFF.
 | Agon MOSlet  | $0000                   | fixed                 | $7FFF                 | $7FFF                    | -                   |
 | MSX1         | $0100                   | fixed                 | $CFFF                 | $FFFF                    | 8K below end address |
 | MSX2         | $0100                   | fixed                 | $CFFF                 | $FFFF                    | $8000-$BFFF         |
+| G850         | $0100                   | $0100-$7FFF           | $6FFF                 | $7FFF                    | -                   |
 
 The overlay window only exists when a program actually uses overlays, and it
 reduces the memory available for code, heap and stack:
