@@ -718,7 +718,7 @@ type
    * The platforms we currently support. --cpm is CP/M 2.2, which runs on
    * CP/M 3, too. --cpm3 needs CP/M 3 and uses its features.
    *)
-  TBinaryType = (btCPM, btCPM3, btZX, btZX128, btZXN, btAgon, btMSX1, btMSX2);
+  TBinaryType = (btCPM, btCPM3, btZX, btZX128, btZXN, btAgon, btMSX1, btMSX2, btG850);
 
   (**
    * The possible output formats.
@@ -738,7 +738,7 @@ const
    * Default start addresses per platform.
    *)
   DefaultOrigins: array[TBinaryType] of Integer = (
-    $0100, $0100, $8000, $8000, $8000, $0000, $0100, $0100
+    $0100, $0100, $8000, $8000, $8000, $0000, $0100, $0100, $0100
   );
 
   (**
@@ -752,6 +752,7 @@ const
     (Min: $6000; Max: $FFFF),
     (Min: $0000; Max: $0000),
     (Min: $0100; Max: $0100),
+    (Min: $0100; Max: $0100),
     (Min: $0100; Max: $0100)
   );
 
@@ -764,7 +765,7 @@ const
    * interfaces.
    *)
   DefaultLimits: array[TBinaryType] of Integer = (
-    $DFFF, $EFFF, $FFFF, $FFFF, $FFFF, $FFFF, $CFFF, $CFFF
+    $DFFF, $EFFF, $FFFF, $FFFF, $FFFF, $FFFF, $CFFF, $CFFF, $6FFF
   );
 
   (**
@@ -772,7 +773,7 @@ const
    * overlay window sits at the top of memory.
    *)
   OverlayLimits: array[TBinaryType] of Integer = (
-    $FFFF, $FFFF, $FFFF, $BFFF, $DFFF, $DFFF, $FFFF, $FFFF
+    $FFFF, $FFFF, $FFFF, $BFFF, $DFFF, $DFFF, $FFFF, $FFFF, $FFFF
   );
 
   (**
@@ -831,6 +832,8 @@ var
   HomeDir, SjAsmCmd, NanoCmd, CodeCmd, TnylpoCmd, FuseCmd: String;
   MonkeyCmd, CSpectCmd, ImagePath, FabAgonDir: String;
   OpenMsxCmd, MsxDisk, MsxArgs: String;
+  ExtEditorCmd, ExtEditorParam, ExtEditorErrParam: String;
+  G850EmuCmd, G850EmuParam: String;  
   AltEditor: Boolean;
 
 var
@@ -861,6 +864,12 @@ begin
   MsxDisk   := 'nextor';
   MsxArgs   := '';
 
+  ExtEditorCmd      := '';
+  ExtEditorParam    := '''$(FILE)''';
+  ExtEditorErrParam := '''$(FILE)''';
+  G850EmuCmd        := 'G800';
+  G850EmuParam      := '-machine=g850 ''$(HEXFILE)'' 100';
+  
   {$I-}
   Assign(T, UserDir + '/.pasta80.cfg');
   Reset(T);
@@ -915,6 +924,18 @@ begin
             end;
             MsxArgs := Value;
           end
+
+          else if Key = 'exteditor' then
+            ExtEditorCmd := Value
+          else if Key = 'exteditorparam' then
+            ExtEditorParam := Value
+          else if Key = 'exteditorerrparam' then
+            ExtEditorErrParam := Value
+          else if Key = 'g850emu' then
+            G850EmuCmd := Value
+          else if Key = 'g850emuparam' then
+            G850EmuParam := Value
+
           else
           begin
             WriteLn('Invalid config key: ' + Key);
@@ -1054,6 +1075,14 @@ begin
   Writeln('Disk dir : ', MsxDisk);
   WriteCheck(MsxArgs <> '');
   Writeln('Arguments: ', MsxArgs);
+  WriteLn;
+
+  WriteLn('--- G850 ---');
+  WriteLn;
+  WriteCheck(CheckPath(ExtEditorCmd, S));
+  Writeln('ExtEditor: ', S);
+  WriteCheck(CheckPath(G850EmuCmd, S));
+  Writeln('G850Emu  : ', S);  
   WriteLn;
 end;
 
@@ -3492,6 +3521,12 @@ begin
                 SetDefine('SYS_ZXNEXT', True);
                 EmitI('device ZXSPECTRUMNEXT');
               end;
+
+    btG850:   begin
+                SetDefine('CPU_Z80', True);
+                SetDefine('SYS_G850', True);
+                EmitI('device NOSLOT64K');
+              end;
   end;
 
   (* Defines that mirror a command line switch carry an OPT_ prefix. User code
@@ -3705,7 +3740,7 @@ begin
     EmitI('db ' + IntToStr(CurrentOverlay));
   end;
 
-  if Binary in [btCPM, btCPM3, btMSX1, btMSX2] then
+  if Binary in [btCPM, btCPM3, btMSX1, btMSX2, btG850] then
   begin
     (* The overlays have already been saved, see ParseFileOverlay. *)
     EmitI('savebin "' + BinFile + '",$0100,TEXT_END-$0100');
@@ -6552,8 +6587,8 @@ begin
            stack (same convention as for string value parameters).  Reserve the
            full 256 bytes so that the result slot has the right size. *)
         if T^.Kind = scStringType then EmitSpace(256)
-        else if T^.Value = 1 then EmitLiteral(0)
-        else EmitSpace(T^.Value); (* Result *)
+        else if T.Value = 1 then EmitLiteral(0)
+        else EmitSpace(T.Value); (* Result *)
       end;
       NextToken;
       ParseArguments(Sym);
@@ -7850,7 +7885,7 @@ begin
         Sym := LookupGlobalOrFail(Scanner.StrValue);
         if Sym^.Kind <> scConst then Error('Not a constant: ' + Scanner.StrValue);
         TypeCheck(dtInteger, Sym^.DataType, tcAssign);
-        DataType^.Value := Sym^.Value + 1;
+        DataType^.Value := Sym.Value + 1;
       end
       else
       begin
@@ -8097,7 +8132,7 @@ begin
     while DataType^.Kind = scAliasType do
       DataType := DataType^.DataType;
 
-    if not (DataType^.Kind in [scType, scArrayType, scRecordType, scEnumType, scStringType, scSetType, scSubrangeType, scPointerType, scFileType]) then Error('Type expected');
+    if not (DataType.Kind in [scType, scArrayType, scRecordType, scEnumType, scStringType, scSetType, scSubrangeType, scPointerType, scFileType]) then Error('Type expected');
   end;
 
   NextToken;
@@ -8447,7 +8482,7 @@ begin
     begin
       if SmartLink and (NewSym^.Level = 0) then
         EmitI('if __USE' + NewSym^.Tag);
-      Emit(NewSym^.Tag, '', '');
+      Emit(NewSym.Tag, '', '');
       NextToken;
       ParseInline;
       EmitI('ret');
@@ -8491,7 +8526,8 @@ begin
     btCPM3,
     btMSX1,
     btMSX2:   SupportsOverlays := Format = tfBinary;
-    btZX:     SupportsOverlays := False;
+    btZX,
+    btG850:   SupportsOverlays := False;
     btZX128,
     btZXN:    SupportsOverlays := True;
   end;
@@ -8951,6 +8987,8 @@ begin
     OpenInput(HomeDir + '/rtl/agon.pas')
   else if Binary in [btMSX1, btMSX2] then
     OpenInput(HomeDir + '/rtl/msx.pas')
+  else if Binary = btG850 then
+    OpenInput(HomeDir + '/rtl/g850.pas')
   else
     OpenInput(HomeDir + '/rtl/next.pas');
 
@@ -9084,6 +9122,50 @@ function Build: Integer;
 var
   StartTime: Int64;
   Duration: Real;
+  procedure BinToHexFile(const AInputFile, AOutputFile: string; ABaseAddress: Word);
+  var
+    InFile: file;
+    OutFile: TextFile;
+    Buffer: array[0..15] of Byte;
+    BytesRead: Integer;
+    CurrentAddr: Word;
+    Sum: Byte;
+    i: Integer;
+    Line: string;
+  begin
+    AssignFile(InFile, AInputFile);
+    Reset(InFile, 1);
+    try
+      AssignFile(OutFile, AOutputFile);
+      Rewrite(OutFile);
+      try
+        CurrentAddr := ABaseAddress;
+        while not Eof(InFile) do
+        begin
+          BlockRead(InFile, Buffer, 16, BytesRead);
+          if BytesRead > 0 then
+          begin
+            Sum := BytesRead + Hi(CurrentAddr) + Lo(CurrentAddr) + 0;
+            Line := ':' + IntToHex(BytesRead, 2) + IntToHex(CurrentAddr, 4) + '00';
+            for i := 0 to BytesRead - 1 do
+            begin
+              Line := Line + IntToHex(Buffer[i], 2);
+              Sum := Sum + Buffer[i];
+            end;
+            Sum := (not Sum) + 1;
+            Line := Line + IntToHex(Sum, 2);
+            WriteLn(OutFile, Line);
+            Inc(CurrentAddr, BytesRead);
+          end;
+        end;
+        WriteLn(OutFile, ':00000001FF');
+      finally
+        CloseFile(OutFile);
+      end;
+    finally
+      CloseFile(InFile);
+    end;
+  end;  
 begin
   StartTime := GetMSCount;
 
@@ -9148,6 +9230,9 @@ begin
     if DosExitCode <> 0 then
       Error('Assembly failed (see output for details).');
 
+    if Binary = btG850 then
+      BinToHexFile(BinFile, ChangeExt(BinFile, '.hex'), $0100);
+
     Duration := (GetMSCount - StartTime) / 1000.0;
 
     WriteLn;
@@ -9181,7 +9266,7 @@ const
   (**
    * Printable names of supported platforms. Must be aligned with TBinaryType.
    *)
-  BinaryStr: array[TBinaryType] of String = ('CP/M 2.2', 'CP/M 3.0', 'ZX 48K', 'ZX 128K', 'ZX Next', 'Agon', 'MSX1', 'MSX2');
+  BinaryStr: array[TBinaryType] of String = ('CP/M 2.2', 'CP/M 3.0', 'ZX 48K', 'ZX 128K', 'ZX Next', 'Agon', 'MSX1', 'MSX2', 'PC-G850');
 
   (**
    * Printable names of supported formats. Must be aligned with TTargetFormat.
@@ -9252,7 +9337,8 @@ begin
     btCPM,
     btCPM3,
     btMSX1,
-    btMSX2:   SupportsFormat := Format = tfBinary;
+    btMSX2,
+    btG850:   SupportsFormat := Format = tfBinary;
     btZX,
     btZX128:  SupportsFormat := Format in [tfBinary, tfPlus3Dos, tfTape, tfSnapshot];
     btZXN:    SupportsFormat := Format in [tfBinary, tfPlus3Dos, tfTape, tfRunDir];
@@ -9293,11 +9379,20 @@ end;
  *)
 procedure DoEdit(Error: Boolean);
 var
-  S: String;
+  S, Params: String;
 begin
   if Error then
   begin
-    if AltEditor then
+    if ExtEditorCmd <> '' then
+    begin
+      Params := ExtEditorErrParam;
+      Params := StringReplace(Params, '$(FILE)', ErrorFile, [rfReplaceAll, rfIgnoreCase]);
+      Params := StringReplace(Params, '$(LINE)', IntToStr(ErrorLine), [rfReplaceAll, rfIgnoreCase]);
+      Params := StringReplace(Params, '$(COLUMN)', IntToStr(ErrorColumn), [rfReplaceAll, rfIgnoreCase]);
+      Params := StringReplace(Params, '$(HOME)', HomeDir, [rfReplaceAll, rfIgnoreCase]);
+      Execute(ExtEditorCmd, Params);
+    end
+    else if AltEditor then
       Execute(CodeCmd, '-g ''' + ErrorFile + ':' + IntToStr(ErrorLine) + ':' + IntToStr(ErrorColumn) + '''')
     else
       Execute(NanoCmd, '--minibar -Aicl --rcfile ''' + HomeDir + '/misc/pascal.nanorc'' +' + IntToStr(ErrorLine) + ',' + IntToStr(ErrorColumn) + ' ''' + ErrorFile + '''')
@@ -9313,7 +9408,14 @@ begin
     else
       Exit;
 
-    if AltEditor then
+    if ExtEditorCmd <> '' then
+    begin
+      Params := ExtEditorParam;
+      Params := StringReplace(Params, '$(FILE)', S, [rfReplaceAll, rfIgnoreCase]);
+      Params := StringReplace(Params, '$(HOME)', HomeDir, [rfReplaceAll, rfIgnoreCase]);
+      Execute(ExtEditorCmd, Params);
+    end
+    else if AltEditor then
       Execute(CodeCmd, '''' + S + '''')
     else
       Execute(NanoCmd, '--minibar -Aicl --rcfile ''' + HomeDir + '/misc/pascal.nanorc'' ''' + S + '''');
@@ -9501,6 +9603,14 @@ begin
       else
         DeleteFile(MsxDisk + '/AUTOEXEC.BAT');
     end
+
+    else if Binary = btG850 then
+    begin
+      Args := G850EmuParam;
+      Args := StringReplace(Args, '$(HEXFILE)', ChangeExt(BinFile, '.hex'), [rfReplaceAll, rfIgnoreCase]);
+      Execute(G850EmuCmd, Args);
+    end      
+
     else if Binary = btAgon then
     begin
       GetDir(0, S);
@@ -9988,7 +10098,7 @@ const
    * The output format to use for each target platform.
    *)
   FormatUsed: array[TBinaryType] of TTargetFormat = (
-    tfBinary, tfBinary, tfTape, tfTape, tfTape, tfBinary, tfBinary, tfBinary
+    tfBinary, tfBinary, tfTape, tfTape, tfTape, tfBinary, tfBinary, tfBinary, tfBinary
   );
 
   (**
@@ -10002,14 +10112,14 @@ const
    * The loader to use for the errors.pas test suite per platform.
    *)
   LoaderUsed: array[TBinaryType] of String = (
-    '', '', '', 'errors128.bas', 'errorsnext.bas', 'agonerrs.txt', 'msxerrs.bat', 'msxerrs.bat'
+    '', '', '', 'errors128.bas', 'errorsnext.bas', 'agonerrs.txt', 'msxerrs.bat', 'msxerrs.bat', ''
   );
 
   (**
    * The total number of expected tests per platform. Adjust for new tests.
    *)
   TotalTests: array[TBinaryType] of Integer = (
-    1937, 0, 0, 1744, 1938, 1944, 1937, 1937
+    1937, 0, 0, 1744, 1938, 1944, 1937, 1937, 0
   );
 
   (**
@@ -10237,6 +10347,7 @@ begin
     WriteLn('  --agon         sets target to Agon Light/Console8');
     WriteLn('  --msx[1]       sets target to MSX with MSX-DOS 1');
     WriteLn('  --msx2         sets target to MSX2 with MSX-DOS 2');
+    WriteLn('  --g850         sets target to SHARP PC-G850');
     WriteLn;
     WriteLn('  --bin          generates raw binary file (default)');
     WriteLn('  --3dos         generates binary with +3DOS header');
@@ -10290,6 +10401,8 @@ begin
       Binary := btMSX1
     else if SrcFile = '--msx2' then
       Binary := btMSX2
+    else if SrcFile = '--g850' then
+      Binary := btG850             
     else if SrcFile = '--bin' then
       Format := tfBinary
     else if (SrcFile = '--mos') or (SrcFile = '--moslet') then
